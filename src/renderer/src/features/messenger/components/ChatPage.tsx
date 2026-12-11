@@ -171,7 +171,7 @@ function ChatPage(): React.JSX.Element {
       .catch((e: unknown) => {
         if (cancelled) return
         setStatus('error')
-        if (e && typeof e === 'object' && 'code' in e && e.code === 'CHAT_NO_ROOM_RECORD') {
+        if ((e && typeof e === 'object' && 'code' in e && e.code === 'CHAT_NO_ROOM_RECORD') || /has no valid msg_room record/.test(e instanceof Error ? e.message : String(e))) {
           // Final: no retry, and no preview can belong to a name that is not a room.
           removePreview(room)
           setNotRoom({ site: false })
