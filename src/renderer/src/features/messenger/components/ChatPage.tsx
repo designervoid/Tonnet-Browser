@@ -247,11 +247,26 @@ function ChatPage(): React.JSX.Element {
       } else {
         setStatus('error')
         setPresence(null)
+        if (/has no valid msg_room record/.test(event.message ?? '')) {
+          const target = roomRef.current
+          removePreview(target)
+          setNotRoom({ site: false })
+          setError(null)
+          if (target.endsWith('.ton')) {
+            dnsClient
+              .resolve(target)
+              .then((record) => {
+                if (roomRef.current === target && (record.site_adnl || record.has_storage)) setNotRoom({ site: true })
+              })
+              .catch(() => {})
+          }
+          return
+        }
         setError(event.message)
       }
     })
     return () => off()
-  }, [node, canonicalize, updateName])
+  }, [node, canonicalize, updateName, removePreview])
 
   useEffect(() => {
     const off = messengerClient.onRoomPresence((next) => {
