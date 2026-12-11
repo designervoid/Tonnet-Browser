@@ -42,6 +42,7 @@ const ChatPublicErrorCodes = [
   'CHAT_DISCONNECTED',
   'CHAT_INVALID_ARGUMENT',
   'CHAT_INVALID_IDENTITY_DOMAIN',
+  'CHAT_NO_ROOM_RECORD',
 ] as const
 const EventIdSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
 const MessageIdSchema = z.string().regex(/^[1-9]\d*$/)

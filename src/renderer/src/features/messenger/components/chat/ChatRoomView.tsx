@@ -3,6 +3,7 @@ import { AlertTriangle, LogOut, Pin, PinOff, RotateCcw, Search, Settings2, Trash
 import type { ChatPendingOperation, ChatRoomState } from '@shared/ipc-contract/chat'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/ui/ios/EmptyState'
+import { ActionButton } from '@/components/ui/ios/ActionButton'
 import { useConfirmAction } from '@/hooks/useConfirmAction'
 import { ChatsIcon } from './ChatsIcon'
 import { SendIcon } from './SendIcon'
@@ -33,6 +34,10 @@ interface ChatRoomViewProps {
   loadingOlder: boolean
   status: ChatStatus
   error: string | null
+  /** Set when the domain publishes no msg_room record: a final state, never retried. */
+  notRoom: { site: boolean } | null
+  onOpenSite: () => void
+  onRemove?: () => void
   pending: ChatPendingOperation | null
   pendingBusy: boolean
   timeline: ChatTimelineItem[]
@@ -67,6 +72,9 @@ function ChatRoomView({
   loadingOlder,
   status,
   error,
+  notRoom,
+  onOpenSite,
+  onRemove,
   pending,
   pendingBusy,
   timeline,
@@ -145,6 +153,28 @@ function ChatRoomView({
     return (
       <div className="flex min-w-0 flex-1 items-center justify-center">
         <EmptyState icon={<ChatsIcon className="h-8 w-8" />} title="No room open" />
+      </div>
+    )
+  }
+
+  if (notRoom) {
+    return (
+      <div className="flex min-w-0 flex-1 items-center justify-center">
+        <EmptyState
+          icon={<ChatsIcon className="h-8 w-8" />}
+          title="Not a chat room"
+          description={`${room} is not a chat room: its owner has not published a msg_room record.`}
+          action={
+            <div className="flex gap-2">
+              {notRoom.site && <ActionButton onClick={onOpenSite}>Open site</ActionButton>}
+              {onRemove && (
+                <ActionButton variant="gray" onClick={onRemove}>
+                  Remove from list
+                </ActionButton>
+              )}
+            </div>
+          }
+        />
       </div>
     )
   }

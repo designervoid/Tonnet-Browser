@@ -17,10 +17,14 @@ import {
   type ChatTimelineMessage,
 } from './chat/util'
 import { messengerClient } from '@/features/messenger/client'
+import { isMessengerDomain } from '@/features/messenger/domain'
+import { dnsClient } from '@/features/dns/client'
+import { useAddBrowserTab } from '@/features/browser/navigation'
 
 function ChatPage(): React.JSX.Element {
   const { rooms, add, remove, canonicalize, updateName } = useFollowedRooms()
-  const { previews, update: updatePreview } = useRoomPreviews()
+  const { previews, update: updatePreview, remove: removePreview } = useRoomPreviews()
+  const addTab = useAddBrowserTab()
   const { conversations, appendSelf, open: openDm, remove: removeDm } = useDmConversations()
 
   const [room, setRoom] = useState<string>('')
@@ -33,6 +37,7 @@ function ChatPage(): React.JSX.Element {
   const [input, setInput] = useState('')
   const [status, setStatus] = useState<ChatStatus>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [notRoom, setNotRoom] = useState<{ site: boolean } | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [identity, setIdentity] = useState<OwnChatIdentity | null>(null)
   const [roomState, setRoomState] = useState<ChatRoomState | null>(null)
@@ -59,6 +64,8 @@ function ChatPage(): React.JSX.Element {
   const canonicalNonceRef = useRef(0)
   const canonicalOperationsRef = useRef(new Map<string, number>())
   const pendingTimelineRef = useRef(new Map<string, ChatTimelineItem[]>())
+  // A domain typed into "Join a room" is followed only once its join proves it is a room.
+  const pendingAddRef = useRef<string | null>(null)
 
   const beginCanonical = useCallback((targetRoom: string): number | null => {
     if (canonicalOperationsRef.current.has(targetRoom)) return null
@@ -110,6 +117,7 @@ function ChatPage(): React.JSX.Element {
     setPendingBusy(false)
     setCanonicalBusy(canonicalOperationsRef.current.has(room))
     setError(null)
+    setNotRoom(null)
     if (!room) {
       setStatus('idle')
       messengerClient.disconnect().catch(() => {})
@@ -122,6 +130,7 @@ function ChatPage(): React.JSX.Element {
       .connect(room, node || undefined)
       .then((res) => {
         if (!cancelled) {
+          pendingAddRef.current = null
           connectedKeyRef.current = `${res.room} ${node}`
           roomRef.current = res.room
           setRoomState(res.state)
@@ -140,15 +149,31 @@ function ChatPage(): React.JSX.Element {
         }
       })
       .catch((e: unknown) => {
-        if (!cancelled) {
-          setStatus('error')
-          setError(e instanceof Error ? e.message : String(e))
+        if (cancelled) return
+        const pendingAdd = pendingAddRef.current === room
+        pendingAddRef.current = null
+        setStatus('error')
+        if (e && typeof e === 'object' && 'code' in e && e.code === 'CHAT_NO_ROOM_RECORD') {
+          // Final: no retry, and no preview can belong to a name that is not a room.
+          removePreview(room)
+          setNotRoom({ site: false })
+          if (room.endsWith('.ton')) {
+            dnsClient
+              .resolve(room)
+              .then((record) => {
+                if (!cancelled && (record.site_adnl || record.has_storage)) setNotRoom({ site: true })
+              })
+              .catch(() => {})
+          }
+          return
         }
+        if (pendingAdd) add(room, node || undefined)
+        setError(e instanceof Error ? e.message : String(e))
       })
     return () => {
       cancelled = true
     }
-  }, [room, node, joinAttempt, canonicalize, updateName])
+  }, [room, node, joinAttempt, add, canonicalize, updateName, removePreview])
 
   useEffect(() => {
     const off = messengerClient.onTimeline((item) => {
@@ -171,8 +196,11 @@ function ChatPage(): React.JSX.Element {
 
   useEffect(() => {
     const latest = timeline[timeline.length - 1]
-    if (room && latest) updatePreview(room, formatTimelineItem(latest, timelineLabels), latest.ts)
-  }, [room, timeline, timelineLabels, updatePreview])
+    // On the first render after a room switch `timeline` still holds the previous room's items.
+    if (room && latest && connectedKeyRef.current === `${room} ${node}`) {
+      updatePreview(room, formatTimelineItem(latest, timelineLabels), latest.ts)
+    }
+  }, [room, node, timeline, timelineLabels, updatePreview])
 
   useEffect(() => {
     const off = messengerClient.onConnection((event) => {
@@ -320,10 +348,14 @@ function ChatPage(): React.JSX.Element {
 
   const handleAdd = useCallback(
     (r: string, n?: string) => {
-      add(r, n)
+      if (isMessengerDomain(r) && !rooms.some((entry) => entry.room === r || entry.alias === r.toLowerCase())) {
+        pendingAddRef.current = r
+      } else {
+        add(r, n)
+      }
       openRoom({ room: r, node: n })
     },
-    [add, openRoom]
+    [add, openRoom, rooms]
   )
 
   const handleRemove = useCallback(
@@ -518,6 +550,9 @@ function ChatPage(): React.JSX.Element {
           loadingOlder={loadingOlder}
           status={status}
           error={error}
+          notRoom={notRoom}
+          onOpenSite={() => void addTab(`tonsite://${room}`)}
+          onRemove={followedRoom ? () => void handleRemove(room) : undefined}
           pending={pendingOperation}
           pendingBusy={pendingBusy || canonicalBusy}
           timeline={timeline}
