@@ -1,5 +1,6 @@
-import { memo, useEffect, useRef } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { memo, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, Copy, Globe } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ios/ActionButton'
 import { cn } from '@/lib/utils'
 import { IdentityBadge } from './IdentityBadge'
 import { SendIcon } from './SendIcon'
@@ -14,10 +15,35 @@ interface DmViewProps {
   onInput: (v: string) => void
   onSend: () => void
   onBack: () => void
+  /** The peer domain has a site (DNS site_adnl or storage). */
+  site: boolean
+  /** The peer domain's DNS wallet record, shown read-only. */
+  wallet: string | null
+  onOpenSite: () => void
 }
 
-function DmView({ conversation, connected, error, input, onInput, onSend, onBack }: DmViewProps): React.JSX.Element {
+function DmView({
+  conversation,
+  connected,
+  error,
+  input,
+  onInput,
+  onSend,
+  onBack,
+  site,
+  wallet,
+  onOpenSite,
+}: DmViewProps): React.JSX.Element {
   const listRef = useRef<HTMLDivElement>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const copyKey = (): void => {
+    void navigator.clipboard.writeText(conversation.peerKey).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    })
+  }
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
@@ -42,7 +68,13 @@ function DmView({ conversation, connected, error, input, onInput, onSend, onBack
           >
             {initial(conversation.name)}
           </span>
-          <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => setProfileOpen((open) => !open)}
+            aria-expanded={profileOpen}
+            title="Show profile"
+            className="min-w-0 flex-1 text-left"
+          >
             <div className="flex items-center gap-1">
               <span
                 className={cn(
@@ -60,9 +92,59 @@ function DmView({ conversation, connected, error, input, onInput, onSend, onBack
             >
               {`identity ${conversation.peerKey.slice(0, 16)}…`}
             </div>
-          </div>
+          </button>
+          {site && (
+            <button
+              type="button"
+              onClick={onOpenSite}
+              aria-label="Open site"
+              title="Open site"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+            >
+              <Globe className="h-[18px] w-[18px]" />
+            </button>
+          )}
         </div>
       </div>
+
+      {profileOpen && (
+        <div
+          role="region"
+          aria-label="Profile"
+          className="mx-3 mt-2 space-y-2 rounded-card border border-border-subtle bg-elevation-1 px-4 py-3 text-sm shadow-panel"
+        >
+          <div className={cn('font-semibold text-heading', conversation.domain ? 'lowercase' : 'font-mono')}>
+            {conversation.name}
+          </div>
+          <button
+            type="button"
+            onClick={copyKey}
+            aria-label="Copy identity key"
+            title={copied ? 'Copied' : 'Copy identity key'}
+            className="flex w-full min-w-0 items-center gap-2 text-left"
+          >
+            <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted-foreground">
+              {`identity ${conversation.peerKey.slice(0, 16)}…`}
+            </span>
+            {copied ? (
+              <Check className="h-4 w-4 shrink-0 text-primary" />
+            ) : (
+              <Copy className="h-4 w-4 shrink-0 text-muted-foreground" />
+            )}
+          </button>
+          {wallet && (
+            <div className="min-w-0">
+              <div className="text-xs text-muted-foreground">Wallet</div>
+              <div className="select-all break-all font-mono text-[12px] text-foreground/80">{wallet}</div>
+            </div>
+          )}
+          {site && (
+            <ActionButton icon={<Globe className="h-3.5 w-3.5" />} onClick={onOpenSite}>
+              Open site
+            </ActionButton>
+          )}
+        </div>
+      )}
 
       {error && (
         <div className="mx-3 mt-2 rounded-card border border-destructive/20 bg-destructive/10 px-4 py-2 text-sm text-destructive">

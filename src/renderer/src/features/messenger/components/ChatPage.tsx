@@ -21,9 +21,10 @@ import { isMessengerDomain, msgIdentityKey } from '@/features/messenger/domain'
 import { dnsClient } from '@/features/dns/client'
 import { useAddBrowserTab } from '@/features/browser/navigation'
 
-/** A domain without a msg_room record; `site` and `identityKey` come from its other DNS records. */
-type NotRoom = { site: boolean; identityKey: string | null }
-const NOT_ROOM: NotRoom = { site: false, identityKey: null }
+/** A domain without a msg_room record; `site` comes from its other DNS records, `checking` until DNS answers. */
+type NotRoom = { site: boolean; checking: boolean }
+/** The DNS facts the DM header shows for a domain peer. */
+type DomainInfo = { domain: string; site: boolean; wallet: string | null }
 const DNS_LOOKUP_ATTEMPTS = 5
 
 function ChatPage(): React.JSX.Element {
@@ -54,6 +55,7 @@ function ChatPage(): React.JSX.Element {
   const [activeDm, setActiveDm] = useState<string>('')
   const [dmInput, setDmInput] = useState('')
   const [dmError, setDmError] = useState<string | null>(null)
+  const [dmDomain, setDmDomain] = useState<DomainInfo | null>(null)
 
   const roomRef = useRef(room)
   roomRef.current = room
@@ -164,7 +166,7 @@ function ChatPage(): React.JSX.Element {
         ) {
           // Final: no retry, and no preview can belong to a name that is not a room.
           removePreview(room)
-          setNotRoom((current) => current ?? NOT_ROOM)
+          setNotRoom((current) => current ?? { site: false, checking: room.endsWith('.ton') })
           return
         }
         if (pendingAdd) add(room, node || undefined)
@@ -232,7 +234,7 @@ function ChatPage(): React.JSX.Element {
         if (/has no valid msg_room record/.test(event.message ?? '')) {
           const target = roomRef.current
           removePreview(target)
-          setNotRoom((current) => current ?? NOT_ROOM)
+          setNotRoom((current) => current ?? { site: false, checking: target.endsWith('.ton') })
           setError(null)
           return
         }
@@ -241,31 +243,6 @@ function ChatPage(): React.JSX.Element {
     })
     return () => off()
   }, [node, canonicalize, updateName, removePreview])
-
-  // One DNS lookup per not-a-room state, retried while the bridge is still coming up.
-  const isNotRoom = notRoom !== null
-  useEffect(() => {
-    if (!isNotRoom || !room.endsWith('.ton')) return
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const lookup = (attempt: number): void => {
-      dnsClient.resolve(room).then(
-        (record) => {
-          if (cancelled) return
-          const found = { site: Boolean(record.site_adnl || record.has_storage), identityKey: msgIdentityKey(record) }
-          setNotRoom((current) => current && found)
-        },
-        () => {
-          if (!cancelled && attempt < DNS_LOOKUP_ATTEMPTS) timer = setTimeout(() => lookup(attempt + 1), 3_000)
-        }
-      )
-    }
-    lookup(1)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [isNotRoom, room])
 
   useEffect(() => {
     const off = messengerClient.onRoomPresence((next) => {
@@ -320,6 +297,64 @@ function ChatPage(): React.JSX.Element {
     },
     [openDm]
   )
+
+  // One DNS lookup per not-a-room state, retried while the bridge is still coming up.
+  const isNotRoom = notRoom !== null
+  useEffect(() => {
+    if (!isNotRoom || !room.endsWith('.ton')) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const lookup = (attempt: number): void => {
+      dnsClient.resolve(room).then(
+        (record) => {
+          if (cancelled) return
+          const identityKey = msgIdentityKey(record)
+          if (identityKey) {
+            // A person, not a room: open the DM at once and drop the dead room entry.
+            openDomainDm(room, identityKey)
+            remove(room)
+            setRoom('')
+            setNode('')
+            return
+          }
+          const site = Boolean(record.site_adnl || record.has_storage)
+          setNotRoom((current) => current && { site, checking: false })
+        },
+        () => {
+          if (cancelled) return
+          if (attempt < DNS_LOOKUP_ATTEMPTS) timer = setTimeout(() => lookup(attempt + 1), 3_000)
+          else setNotRoom((current) => current && { ...current, checking: false })
+        }
+      )
+    }
+    lookup(1)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [isNotRoom, room, openDomainDm, remove])
+
+  // The DM header's Open site and wallet come from the peer domain's DNS records only.
+  const activeDomain = conversations[activeDm]?.domain
+  useEffect(() => {
+    setDmDomain(null)
+    if (!activeDomain) return
+    let cancelled = false
+    dnsClient.resolve(activeDomain).then(
+      (record) => {
+        if (!cancelled)
+          setDmDomain({
+            domain: activeDomain,
+            site: Boolean(record.site_adnl || record.has_storage),
+            wallet: record.wallet ?? null,
+          })
+      },
+      () => {}
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [activeDomain])
 
   const handleSelectDm = useCallback((peerKey: string) => {
     setDmError(null)
@@ -588,6 +623,9 @@ function ChatPage(): React.JSX.Element {
           onInput={setDmInput}
           onSend={sendDm}
           onBack={() => setActiveDm('')}
+          site={dmDomain?.domain === activeDomain && dmDomain?.site === true}
+          wallet={dmDomain?.domain === activeDomain ? (dmDomain?.wallet ?? null) : null}
+          onOpenSite={() => activeDomain && void addTab(`tonsite://${activeDomain}`)}
         />
       ) : (
         <ChatRoomView
@@ -604,7 +642,6 @@ function ChatPage(): React.JSX.Element {
           error={error}
           notRoom={notRoom}
           onOpenSite={() => void addTab(`tonsite://${room}`)}
-          onMessage={() => notRoom?.identityKey && openDomainDm(room, notRoom.identityKey)}
           onRemove={followedRoom ? () => void handleRemove(room) : undefined}
           pending={pendingOperation}
           pendingBusy={pendingBusy || canonicalBusy}

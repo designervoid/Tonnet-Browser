@@ -233,12 +233,13 @@ describe('ChatPage', () => {
 
   const MSG_ID = 'f996fb7d6518dd53bb455cbb9d997b34ad5ffc8847494deaa691653cc9915431'
   const PEER = 'Jk-3ftcgSM4Wu-7o8lxRUOSrwhePvFpqW6dd9kdUZdk'
-  const siteAndUser = { site_adnl: '4a'.repeat(32), has_storage: false, text_records: { [MSG_ID]: PEER } }
+  const siteOnly = { site_adnl: '4a'.repeat(32), has_storage: false, wallet: null }
+  const siteAndUser = { ...siteOnly, wallet: 'EQ' + 'w'.repeat(46), text_records: { [MSG_ID]: PEER } }
 
   it('retries the DNS lookup and keeps Open site when a later no-room event arrives', async () => {
     localStorage.setItem('groupchat.rooms', JSON.stringify([{ room: '1312.ton' }]))
     mockElectron.chat.connect.mockRejectedValueOnce(noRoomRecord('1312.ton'))
-    mockElectron.dns.resolve.mockRejectedValueOnce(new Error('Bridge not connected')).mockResolvedValueOnce(siteAndUser)
+    mockElectron.dns.resolve.mockRejectedValueOnce(new Error('Bridge not connected')).mockResolvedValueOnce(siteOnly)
     vi.useFakeTimers()
     await act(async () => root?.render(<ChatPage />))
     await act(async () => (container.querySelector('[role="option"]') as HTMLElement).click())
@@ -260,19 +261,67 @@ describe('ChatPage', () => {
     expect(mockElectron.dns.resolve).toHaveBeenCalledTimes(2)
   })
 
-  it('opens a direct message with the msg_id identity of a domain that is not a room', async () => {
+  it('opens the DM of a domain with msg_id at once, without the not-a-room view, and drops the room entry', async () => {
     localStorage.setItem('groupchat.rooms', JSON.stringify([{ room: '1312.ton' }]))
     mockElectron.chat.connect.mockRejectedValueOnce(noRoomRecord('1312.ton'))
-    mockElectron.dns.resolve.mockResolvedValueOnce(siteAndUser)
+    mockElectron.dns.resolve.mockResolvedValue(siteAndUser)
     await act(async () => root?.render(<ChatPage />))
     await act(async () => (container.querySelector('[role="option"]') as HTMLElement).click())
-    await act(async () => buttonByText('Message 1312.ton')!.click())
     expect(useDirectMessageStore.getState().conversations[PEER]).toMatchObject({
       peerKey: PEER,
       name: '1312.ton',
       domain: '1312.ton',
     })
     expect(container.textContent).not.toContain('is not a chat room')
+    expect(buttonByText('Message 1312.ton')).toBeUndefined()
+    expect(container.querySelector('[aria-label="Back to room"]')).not.toBeNull()
+    expect(JSON.parse(localStorage.getItem('messenger.rooms.v1') ?? '[]')).toEqual([])
+  })
+
+  it('shows Open site in the DM header only when the domain has a site', async () => {
+    useDirectMessageStore.getState().open({ tier: 'domain', name: '1312.ton', domain: '1312.ton' }, PEER)
+    mockElectron.dns.resolve.mockResolvedValue({ ...siteAndUser, site_adnl: null })
+    await act(async () => root?.render(<ChatPage />))
+    await act(async () => buttonByText('Messages')!.click())
+    await act(async () =>
+      (container.querySelector('[aria-label="Direct messages"] [role="option"]') as HTMLElement).click()
+    )
+    expect(container.querySelector('[aria-label="Back to room"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Open site"]')).toBeNull()
+
+    mockElectron.dns.resolve.mockResolvedValue(siteAndUser)
+    await act(async () => (container.querySelector('[aria-label="Back to room"]') as HTMLElement).click())
+    await act(async () =>
+      (container.querySelector('[aria-label="Direct messages"] [role="option"]') as HTMLElement).click()
+    )
+    expect(mockElectron.dns.resolve).toHaveBeenLastCalledWith('1312.ton')
+    await act(async () => (container.querySelector('[aria-label="Open site"]') as HTMLElement).click())
+    expect(navigation.addTab).toHaveBeenCalledWith('tonsite://1312.ton')
+  })
+
+  it('opens a profile panel from the DM header name with key copy, Open site and wallet', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    useDirectMessageStore.getState().open({ tier: 'domain', name: '1312.ton', domain: '1312.ton' }, PEER)
+    mockElectron.dns.resolve.mockResolvedValue(siteAndUser)
+    await act(async () => root?.render(<ChatPage />))
+    await act(async () => buttonByText('Messages')!.click())
+    await act(async () =>
+      (container.querySelector('[aria-label="Direct messages"] [role="option"]') as HTMLElement).click()
+    )
+    expect(container.querySelector('[role="region"][aria-label="Profile"]')).toBeNull()
+    await act(async () => (container.querySelector('[title="Show profile"]') as HTMLElement).click())
+    const panel = container.querySelector('[role="region"][aria-label="Profile"]') as HTMLElement
+    expect(panel.textContent).toContain('1312.ton')
+    expect(panel.textContent).toContain(siteAndUser.wallet)
+    await act(async () => (panel.querySelector('[aria-label="Copy identity key"]') as HTMLElement).click())
+    expect(writeText).toHaveBeenCalledWith(PEER)
+    await act(async () =>
+      Array.from(panel.querySelectorAll('button'))
+        .find((b) => b.textContent === 'Open site')!
+        .click()
+    )
+    expect(navigation.addTab).toHaveBeenCalledWith('tonsite://1312.ton')
   })
 
   it('opens a direct message to a .ton name typed into the search', async () => {
