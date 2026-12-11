@@ -9,6 +9,8 @@ import { useDirectMessageStore } from '../../direct-message-store'
 
 const qr = vi.hoisted(() => ({ toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,cXI=') }))
 vi.mock('qrcode', () => ({ default: qr }))
+const navigation = vi.hoisted(() => ({ addTab: vi.fn() }))
+vi.mock('@/features/browser/navigation', () => ({ useAddBrowserTab: () => navigation.addTab }))
 
 vi.mock('electron-log/renderer', () => ({
   default: {
@@ -94,6 +96,9 @@ const mockElectron = {
     clearDomain: vi.fn(),
     detectDomains: vi.fn(),
     resetIdentity: vi.fn(),
+  },
+  dns: {
+    resolve: vi.fn().mockRejectedValue(new Error('Bridge not connected')),
   },
   on: vi.fn((channel: string, callback: (...args: any[]) => void) => {
     const set = listeners.get(channel) ?? new Set()
@@ -190,6 +195,69 @@ describe('ChatPage', () => {
 
     expect(container.textContent).toContain('Bridge not connected')
     expect(container.textContent).not.toContain('Connecting to the room')
+  })
+
+  const noRoomRecord = (domain: string) =>
+    Object.assign(new Error(`TON DNS: ${domain} has no valid msg_room record: no such dns record`), {
+      code: 'CHAT_NO_ROOM_RECORD',
+    })
+  const buttonByText = (label: string) =>
+    Array.from(container.querySelectorAll('button')).find((element) => element.textContent === label)
+
+  it('shows a final state, not an endless connect, for a domain without a msg_room record', async () => {
+    localStorage.setItem('groupchat.rooms', JSON.stringify([{ room: '1312.ton' }]))
+    mockElectron.chat.connect.mockRejectedValueOnce(noRoomRecord('1312.ton'))
+    mockElectron.dns.resolve.mockResolvedValueOnce({ site_adnl: null, has_storage: true })
+    await act(async () => root?.render(<ChatPage />))
+    await act(async () => (container.querySelector('[role="option"]') as HTMLElement).click())
+
+    expect(container.textContent).toContain(
+      '1312.ton is not a chat room: its owner has not published a msg_room record.'
+    )
+    expect(container.textContent).not.toContain('Connecting')
+    expect(container.textContent).not.toContain('connection error')
+    expect(mockElectron.dns.resolve).toHaveBeenCalledWith('1312.ton')
+    await act(async () => buttonByText('Open site')!.click())
+    expect(navigation.addTab).toHaveBeenCalledWith('tonsite://1312.ton')
+    expect(mockElectron.chat.connect).toHaveBeenCalledTimes(1)
+
+    await act(async () => buttonByText('Remove from list')!.click())
+    expect(container.querySelector('[role="option"]')).toBeNull()
+    expect(container.textContent).not.toContain('is not a chat room')
+  })
+
+  it('offers no site button when the domain has no site record', async () => {
+    localStorage.setItem('groupchat.rooms', JSON.stringify([{ room: '1312.ton' }]))
+    mockElectron.chat.connect.mockRejectedValueOnce(noRoomRecord('1312.ton'))
+    mockElectron.dns.resolve.mockResolvedValueOnce({ site_adnl: null, has_storage: false })
+    await act(async () => root?.render(<ChatPage />))
+    await act(async () => (container.querySelector('[role="option"]') as HTMLElement).click())
+    expect(container.textContent).toContain('1312.ton is not a chat room')
+    expect(buttonByText('Open site')).toBeUndefined()
+  })
+
+  it("does not copy the open room's last message into the preview of the next room", async () => {
+    const other = 'R'.repeat(43)
+    localStorage.setItem('groupchat.rooms', JSON.stringify([{ room: ROOM }, { room: other }]))
+    mockElectron.chat.connect
+      .mockResolvedValueOnce({
+        connected: true,
+        room: ROOM,
+        via: 'dht',
+        state: ROOM_STATE,
+        connection: ROOM_CONNECTION,
+        presence: ROOM_PRESENCE,
+        timeline: { items: [{ ...RECOVERED, text: 'i hide it behind experiment' }], hasMore: false },
+        pending: null,
+      })
+      .mockReturnValueOnce(new Promise(() => {}))
+    await act(async () => root?.render(<ChatPage />))
+    const rows = () => Array.from(container.querySelectorAll('[role="option"]')) as HTMLElement[]
+    await act(async () => rows()[0].click())
+    expect(rows()[0].textContent).toContain('i hide it behind experiment')
+    await act(async () => rows()[1].click())
+    expect(rows()[1].textContent).not.toContain('i hide it behind experiment')
+    expect(JSON.parse(localStorage.getItem('groupchat.previews') ?? '{}')[other]).toBeUndefined()
   })
 
   describe('Messenger profile', () => {

@@ -437,6 +437,30 @@ describe('standalone Messenger IPC', () => {
     expect(manager.setActive).not.toHaveBeenLastCalledWith(false)
   })
 
+  it.each([
+    ['NO_ROOM_RECORD', -32005],
+    // tonnet-messenger v0.5.0 reports the same failure as OPERATION_FAILED
+    ['OPERATION_FAILED', -32000],
+  ])('reports a domain without a msg_room record as final (%s)', async (rpcCode, numeric) => {
+    await invoke('chat:identity')
+    manager.request.mockRejectedValueOnce(
+      new MessengerRpcError('TON DNS: 1312.ton has no valid msg_room record: no such dns record', rpcCode, numeric)
+    )
+    await expect(invoke('chat:connect', '1312.ton')).rejects.toMatchObject({
+      code: 'CHAT_NO_ROOM_RECORD',
+      retryable: false,
+    })
+    expect(manager.setActive).toHaveBeenLastCalledWith(false)
+  })
+
+  it('keeps transient DNS failures distinct from a missing msg_room record', async () => {
+    await invoke('chat:identity')
+    manager.request.mockRejectedValueOnce(
+      new MessengerRpcError('TON DNS: connect liteservers: context deadline exceeded', 'OPERATION_FAILED', -32000)
+    )
+    await expect(invoke('chat:connect', '1312.ton')).rejects.toMatchObject({ code: 'CHAT_OPERATION_FAILED' })
+  })
+
   it('retains the requested alias through a failed join and canonical recovery', async () => {
     await invoke('chat:identity')
     manager.request
