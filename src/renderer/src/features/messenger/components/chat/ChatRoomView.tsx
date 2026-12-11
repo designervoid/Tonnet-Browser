@@ -35,8 +35,9 @@ interface ChatRoomViewProps {
   status: ChatStatus
   error: string | null
   /** Set when the domain publishes no msg_room record: a final state, never retried. */
-  notRoom: { site: boolean } | null
+  notRoom: { site: boolean; identityKey: string | null } | null
   onOpenSite: () => void
+  onMessage: () => void
   onRemove?: () => void
   pending: ChatPendingOperation | null
   pendingBusy: boolean
@@ -74,6 +75,7 @@ function ChatRoomView({
   error,
   notRoom,
   onOpenSite,
+  onMessage,
   onRemove,
   pending,
   pendingBusy,
@@ -166,6 +168,11 @@ function ChatRoomView({
           description={`${room} is not a chat room: its owner has not published a msg_room record.`}
           action={
             <div className="flex gap-2">
+              {notRoom.identityKey && (
+                <ActionButton variant="filled" onClick={onMessage}>
+                  Message {room}
+                </ActionButton>
+              )}
               {notRoom.site && <ActionButton onClick={onOpenSite}>Open site</ActionButton>}
               {onRemove && (
                 <ActionButton variant="gray" onClick={onRemove}>

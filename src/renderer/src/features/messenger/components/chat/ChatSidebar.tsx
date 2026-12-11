@@ -9,6 +9,7 @@ import type { DmConversation } from './useDmConversations'
 import { avatarColor, formatChatTime, initial, roomLabel } from './util'
 import { GroupsIcon, MessagesIcon, ProfileIcon } from './tabIcons'
 import { MessengerSection } from '@/features/messenger/components/MessengerSection'
+import { isMessengerDomain } from '@/features/messenger/domain'
 
 interface ChatSidebarProps {
   rooms: FollowedRoom[]
@@ -22,6 +23,7 @@ interface ChatSidebarProps {
   onSelectDm: (address: string) => void
   onRemoveDm: (address: string) => void
   onAdd: () => void
+  onMessageDomain: (domain: string) => void
 }
 
 type SidebarTab = 'groups' | 'messages' | 'profile'
@@ -221,6 +223,7 @@ function ChatSidebar({
   onSelectDm,
   onRemoveDm,
   onAdd,
+  onMessageDomain,
 }: ChatSidebarProps): React.JSX.Element {
   const [tab, setTab] = useState<SidebarTab>('groups')
   const [query, setQuery] = useState('')
@@ -309,6 +312,15 @@ function ChatSidebar({
               className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/50"
             />
           </div>
+          {q.endsWith('.ton') && isMessengerDomain(q) && (
+            <button
+              type="button"
+              onClick={() => onMessageDomain(q)}
+              className="mt-1.5 w-full truncate rounded-xl px-3 py-2 text-left text-sm font-medium text-primary transition-colors hover:bg-surface-hover"
+            >
+              Message {q}
+            </button>
+          )}
         </div>
       )}
 

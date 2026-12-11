@@ -231,6 +231,69 @@ describe('ChatPage', () => {
     expect(buttonByText('Open site')).toBeUndefined()
   })
 
+  const MSG_ID = 'f996fb7d6518dd53bb455cbb9d997b34ad5ffc8847494deaa691653cc9915431'
+  const PEER = 'Jk-3ftcgSM4Wu-7o8lxRUOSrwhePvFpqW6dd9kdUZdk'
+  const siteAndUser = { site_adnl: '4a'.repeat(32), has_storage: false, text_records: { [MSG_ID]: PEER } }
+
+  it('retries the DNS lookup and keeps Open site when a later no-room event arrives', async () => {
+    localStorage.setItem('groupchat.rooms', JSON.stringify([{ room: '1312.ton' }]))
+    mockElectron.chat.connect.mockRejectedValueOnce(noRoomRecord('1312.ton'))
+    mockElectron.dns.resolve.mockRejectedValueOnce(new Error('Bridge not connected')).mockResolvedValueOnce(siteAndUser)
+    vi.useFakeTimers()
+    await act(async () => root?.render(<ChatPage />))
+    await act(async () => (container.querySelector('[role="option"]') as HTMLElement).click())
+    expect(buttonByText('Open site')).toBeUndefined()
+    await act(async () => vi.advanceTimersByTimeAsync(5_000))
+    expect(buttonByText('Open site')).toBeDefined()
+    await act(async () => {
+      for (const listener of listeners.get('chat:connection') ?? [])
+        listener({
+          room: '1312.ton',
+          status: 'error',
+          code: 'ROOM_UNAVAILABLE',
+          message: 'TON DNS: 1312.ton has no valid msg_room record: no such dns record',
+          retryable: true,
+        })
+    })
+    await act(async () => vi.advanceTimersByTimeAsync(30_000))
+    expect(buttonByText('Open site')).toBeDefined()
+    expect(mockElectron.dns.resolve).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens a direct message with the msg_id identity of a domain that is not a room', async () => {
+    localStorage.setItem('groupchat.rooms', JSON.stringify([{ room: '1312.ton' }]))
+    mockElectron.chat.connect.mockRejectedValueOnce(noRoomRecord('1312.ton'))
+    mockElectron.dns.resolve.mockResolvedValueOnce(siteAndUser)
+    await act(async () => root?.render(<ChatPage />))
+    await act(async () => (container.querySelector('[role="option"]') as HTMLElement).click())
+    await act(async () => buttonByText('Message 1312.ton')!.click())
+    expect(useDirectMessageStore.getState().conversations[PEER]).toMatchObject({
+      peerKey: PEER,
+      name: '1312.ton',
+      domain: '1312.ton',
+    })
+    expect(container.textContent).not.toContain('is not a chat room')
+  })
+
+  it('opens a direct message to a .ton name typed into the search', async () => {
+    mockElectron.dns.resolve.mockResolvedValueOnce(siteAndUser)
+    await act(async () => root?.render(<ChatPage />))
+    await changeInput(container.querySelector('[aria-label="Search chats"]') as HTMLInputElement, '1312.TON')
+    await act(async () => buttonByText('Message 1312.ton')!.click())
+    expect(mockElectron.dns.resolve).toHaveBeenCalledWith('1312.ton')
+    expect(useDirectMessageStore.getState().conversations[PEER]?.domain).toBe('1312.ton')
+    expect(mockElectron.chat.connect).not.toHaveBeenCalled()
+  })
+
+  it('opens a searched .ton name as a room when it has no msg_id record', async () => {
+    mockElectron.dns.resolve.mockResolvedValueOnce({ site_adnl: null, has_storage: false })
+    await act(async () => root?.render(<ChatPage />))
+    await changeInput(container.querySelector('[aria-label="Search chats"]') as HTMLInputElement, 'community.ton')
+    await act(async () => buttonByText('Message community.ton')!.click())
+    expect(mockElectron.chat.connect).toHaveBeenCalledWith('community.ton', undefined)
+    expect(useDirectMessageStore.getState().conversations).toEqual({})
+  })
+
   it.each([
     ['does not add', noRoomRecord('1312.ton'), 0],
     ['still adds', new Error('Bridge not connected'), 1],
