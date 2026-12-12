@@ -176,6 +176,8 @@ export const CHAT_CHANNELS = {
   prepareDomainLink: 'chat:identity:prepare-domain-link',
   openDomainLink: 'chat:identity:open-domain-link',
   clearDomain: 'chat:identity:clear-domain',
+  setPrimaryDomain: 'chat:identity:set-primary-domain',
+  removeDomain: 'chat:identity:remove-domain',
   detectDomains: 'chat:identity:detect-domains',
   resetIdentity: 'chat:identity:reset',
 } as const

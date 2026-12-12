@@ -14,7 +14,12 @@ const timestamp = z
   .nonnegative()
   .max(Math.floor(8.64e15 / 1000))
 
-export const rpcIdentitySchema = z.object({ key, name: z.string().max(64), domain: z.string().max(126).optional() })
+export const rpcIdentitySchema = z.object({
+  key,
+  name: z.string().max(64),
+  domain: z.string().max(126).optional(),
+  domains: z.array(z.string().max(126)).max(256).optional(),
+})
 export const rpcDomainLinkSchema = z.object({
   Domain: z.string().min(1).max(126),
   Category: z.literal('msg_id'),

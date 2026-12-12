@@ -9,7 +9,7 @@ import type { ChatDomainLink } from '@shared/ipc-contract/chat'
 import { avatarColor, initial } from './chat/util'
 import { IdentityBadge } from './chat/IdentityBadge'
 import { messengerClient } from '../client'
-import { CopyField, DomainLink, NameForm } from './DomainLink'
+import { CopyField, DomainLink, NameForm, linkedDomains } from './DomainLink'
 
 const log = createLogger('messenger-settings')
 
@@ -204,6 +204,9 @@ function Profile({ identity, onIdentityChange }: ProfileProps) {
   const [name, setName] = useState('')
   const [dialog, setDialog] = useState<Confirmation | null>(null)
   const { notify, toast } = useProfileNotice()
+  const [unlinking, setUnlinking] = useState<string | undefined>()
+  const [busy, setBusy] = useState(false)
+  const domains = linkedDomains(identity)
   const linkButton = useRef<HTMLButtonElement>(null)
   const returning = useRef(false)
   const home = page === 'home'
@@ -219,6 +222,16 @@ function Profile({ identity, onIdentityChange }: ProfileProps) {
       returning.current = false
     }
   }, [home])
+  const makePrimary = async (domain: string) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      onIdentityChange(await messengerClient.setPrimaryDomain(domain))
+    } catch {
+      notify(t('primaryFailed'))
+      setBusy(false)
+    }
+  }
   const back = () => {
     notify('')
     returning.current = page === 'name'
@@ -279,25 +292,65 @@ function Profile({ identity, onIdentityChange }: ProfileProps) {
         <>
           <div className="messenger-profile-scroll">
             <CopyField kind="publicKey" value={identity.identityKey} notify={notify} />
+            {domains.length > 0 && (
+              <ul aria-label={t('linkedDomains')} className="mt-1.5 space-y-1.5">
+                {domains.map((domain) => {
+                  const primary = domain === identity.domain
+                  return (
+                    <li
+                      key={domain}
+                      className="flex min-h-[60px] items-center gap-[11px] rounded-[13px] border border-border-subtle bg-elevation-2 px-3 py-[11px]"
+                    >
+                      <TonMark />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold leading-5" dir="ltr">
+                          {domain}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-[17px] text-foreground-secondary">
+                          {t(primary ? 'primaryDomain' : 'linkedDomain')}
+                        </span>
+                      </span>
+                      {!primary && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="shrink-0 rounded-full px-2 py-1 text-xs font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
+                          onClick={() => void makePrimary(domain)}
+                        >
+                          {t('makePrimary')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={t('removeDomain', { name: domain })}
+                        disabled={busy}
+                        className="shrink-0 rounded-full px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => {
+                          setUnlinking(domain)
+                          setDialog('unlink')
+                        }}
+                      >
+                        {t('unlink')}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
             <button
               ref={linkButton}
-              aria-label={t(linked ? 'linkedDomain' : 'link')}
+              aria-label={t(linked ? 'linkAnother' : 'link')}
               type="button"
               onClick={() => {
-                if (linked) setDialog('unlink')
-                else {
-                  notify('')
-                  setPage('name')
-                }
+                notify('')
+                setPage('name')
               }}
               className="messenger-profile-picker mt-1.5 flex min-h-[60px] w-full items-center gap-[11px] rounded-[13px] border border-border-subtle bg-elevation-2 px-3 py-[11px] text-left hover:bg-surface-hover"
             >
               <TonMark />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold leading-5">{t(linked ? 'linkedDomain' : 'link')}</span>
-                <span className="mt-0.5 block text-xs leading-[17px] text-foreground-secondary">
-                  {t(linked ? 'unlinkHint' : 'linkHint')}
-                </span>
+                <span className="block text-sm font-semibold leading-5">{t(linked ? 'linkAnother' : 'link')}</span>
+                <span className="mt-0.5 block text-xs leading-[17px] text-foreground-secondary">{t('linkHint')}</span>
               </span>
               <ChevronRight className="size-[17px] shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
@@ -326,13 +379,21 @@ function Profile({ identity, onIdentityChange }: ProfileProps) {
       {dialog && (
         <ConfirmationSheet
           heading={t(dialog === 'reset' ? 'resetTitle' : 'removeTitle')}
-          description={dialog === 'reset' ? t('resetDescription') : t('removeDescription', { name: identity.domain })}
+          description={
+            dialog === 'reset'
+              ? t('resetDescription')
+              : t('removeDescription', { name: dialog === 'unlink' ? unlinking : identity.domain })
+          }
           confirmLabel={t(dialog === 'reset' ? 'reset' : 'remove')}
           failedLabel={t(dialog === 'reset' ? 'resetFailed' : 'removeFailed')}
           onCancel={() => setDialog(null)}
           onConfirm={async () =>
             onIdentityChange(
-              await (dialog === 'reset' ? messengerClient.resetIdentity() : messengerClient.clearDomain())
+              await (dialog === 'reset'
+                ? messengerClient.resetIdentity()
+                : domains.length > 1 && unlinking
+                  ? messengerClient.removeDomain(unlinking)
+                  : messengerClient.clearDomain())
             )
           }
         />

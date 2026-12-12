@@ -92,6 +92,7 @@ export interface OwnChatIdentity {
   identityKey: string
   name: string
   domain?: string
+  domains?: string[]
 }
 
 // Re-export schemas and IPC channels for backward compatibility
