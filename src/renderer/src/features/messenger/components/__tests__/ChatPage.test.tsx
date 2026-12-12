@@ -713,6 +713,38 @@ describe('ChatPage', () => {
       expect(items()).toEqual(['bob.tonShown in messagesUnlink'])
     })
 
+    it('closes the link flow when a further name arrives through an identity update first', async () => {
+      const identity = { identityKey: own, name: '', domain: 'alice.ton', domains: ['alice.ton'] }
+      mockElectron.chat.identity.mockResolvedValue(identity)
+      mockElectron.chat.resolve.mockResolvedValueOnce({ domain: 'bob.ton' })
+      mockElectron.chat.prepareDomainLink.mockResolvedValueOnce({
+        domain: 'bob.ton',
+        category: 'msg_id',
+        key: own,
+        owner: 'owner',
+        txUrl: `ton://transfer/${'E'.repeat(48)}?bin=abc&amount=20000000`,
+      })
+      mockElectron.chat.claimDomain.mockReturnValue(new Promise(() => {}))
+      await openProfile()
+      await act(async () =>
+        (container.querySelector('[aria-label="Link another TON name"]') as HTMLButtonElement).click()
+      )
+      await changeInput(container.querySelector('[aria-label="TON name"]')!, 'bob.ton')
+      vi.useFakeTimers()
+      await act(async () =>
+        container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      )
+      await act(async () => vi.advanceTimersByTimeAsync(5000))
+      expect(mockElectron.chat.claimDomain).toHaveBeenCalledWith('bob.ton')
+      expect(container.textContent).toContain('Waiting for confirmation')
+      await act(async () => {
+        for (const listener of listeners.get('chat:identity-changed') ?? [])
+          listener({ ...identity, domains: ['alice.ton', 'bob.ton'] })
+      })
+      expect(container.textContent).not.toContain('Waiting for confirmation')
+      expect(container.querySelector('[aria-label="Unlink bob.ton"]')).not.toBeNull()
+    })
+
     it('shows the single name of an older core and clears it with the old call', async () => {
       mockElectron.chat.identity.mockResolvedValue({ identityKey: own, name: '', domain: 'alice.ton' })
       mockElectron.chat.clearDomain.mockResolvedValueOnce({ identityKey: own, name: '' })

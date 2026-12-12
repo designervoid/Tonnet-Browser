@@ -437,7 +437,10 @@ export const MessengerSection = memo(function MessengerSection({ visit, onIdenti
   if (identity)
     return (
       <Profile
-        key={identity.identityKey + ':' + (identity.domain ?? '') + ':' + visit}
+        // A further linked name changes only the list, so it is part of the key: the link flow closes either way.
+        key={
+          identity.identityKey + ':' + (identity.domain ?? '') + ':' + linkedDomains(identity).join(',') + ':' + visit
+        }
         identity={identity}
         onIdentityChange={applyIdentity}
       />
