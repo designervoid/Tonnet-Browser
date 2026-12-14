@@ -8,6 +8,7 @@ import { unreadTotal } from '../direct-message-store'
 import ChatSidebar, { type SidebarTab } from './chat/ChatSidebar'
 import ChatRoomView from './chat/ChatRoomView'
 import DmView from './chat/DmView'
+import BotView from './chat/BotView'
 import { useFollowedRooms, type FollowedRoom } from './chat/useFollowedRooms'
 import { useRoomPreviews } from './chat/useRoomPreviews'
 import { useDmConversations } from './chat/useDmConversations'
@@ -609,7 +610,9 @@ function ChatPage(): React.JSX.Element {
         onAdd={handleAdd}
       />
 
-      {activeDm && conversations[activeDm] ? (
+      {tab === 'bot' ? (
+        <BotView />
+      ) : activeDm && conversations[activeDm] ? (
         <DmView
           key={activeDm + ':' + inboxVisit}
           onProfile={() => {

@@ -5,7 +5,8 @@
 
 import { z } from 'zod'
 import { THEME_TOKEN_KEYS, type ThemeColorKey } from './theme-tokens'
-import { DEFAULT_TON_INDEXER_ENDPOINT, PAGE_ZOOM } from './constants'
+import { DEFAULT_TON_INDEXER_ENDPOINT, ONCHAIN_AI_DEFAULT_MANIFEST, PAGE_ZOOM } from './constants'
+import { OnchainAiAddressSchema } from './ipc-contract/onchain-ai'
 
 export function hasExplicitUndefined(value: unknown): boolean {
   if (value === undefined) return true
@@ -194,11 +195,17 @@ export type CocoonSettings = z.infer<typeof CocoonSettingsSchema>
 export const MessengerSettingsSchema = z.object({
   /** Start the standalone Messenger client when Browser starts. */
   autostart: z.boolean().default(false),
+  /** Show the on-chain AI draft button in DM and room composers. */
+  aiComposer: z.boolean().default(false),
+  /** Manifest contract of the on-chain model used by the Bot tab and the composer button. */
+  aiManifest: OnchainAiAddressSchema.default(ONCHAIN_AI_DEFAULT_MANIFEST),
 })
 
 export const MessengerSettingsPartialSchema = z
   .object({
     autostart: z.boolean(),
+    aiComposer: z.boolean(),
+    aiManifest: OnchainAiAddressSchema,
   })
   .partial()
   .strict()

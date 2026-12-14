@@ -77,6 +77,7 @@ export interface IpcEventMap {
   'cocoon:log': [event: CocoonLogEvent]
   'cocoon:withdraw:event': [event: WithdrawDriverEvent]
   'cocoon:recovery:event': [event: RecoveryDriverEvent]
+  'onchain-ai:progress': [progress: import('./ipc-contract/onchain-ai').OnchainAiProgress]
 }
 
 export type IpcEventChannel = keyof IpcEventMap

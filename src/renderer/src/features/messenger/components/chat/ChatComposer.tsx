@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SendIcon } from './SendIcon'
 
@@ -9,8 +9,10 @@ interface ComposerProps {
   placeholder: string
   disabled: boolean
   busy?: boolean
+  /** Extra control before the send button (the on-chain AI draft button). */
+  accessory?: ReactNode
 }
-export function ChatComposer({ value, onChange, onSend, placeholder, disabled, busy }: ComposerProps) {
+export function ChatComposer({ value, onChange, onSend, placeholder, disabled, busy, accessory }: ComposerProps) {
   const { t } = useTranslation('common', { keyPrefix: 'chatUI' })
   const field = useRef<HTMLTextAreaElement>(null)
   const canSend = !disabled && !busy && Boolean(value.trim())
@@ -51,6 +53,7 @@ export function ChatComposer({ value, onChange, onSend, placeholder, disabled, b
         aria-label={t('message')}
         className="h-8 max-h-28 min-w-0 flex-1 resize-none bg-transparent p-1.5 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
       />
+      {accessory}
       <button
         type="button"
         disabled={!canSend}

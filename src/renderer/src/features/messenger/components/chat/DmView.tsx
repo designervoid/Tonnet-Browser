@@ -6,6 +6,7 @@ import { IdentityBadge } from './IdentityBadge'
 import { ChatComposer } from './ChatComposer'
 import { ChatTimeline, MessageBubble } from './ChatTimeline'
 import { useDmConversations } from './useDmConversations'
+import AiDraftButton from './AiDraftButton'
 import { avatarColor, initial } from './util'
 import type { DmConversation, DmMessage } from './useDmConversations'
 
@@ -171,6 +172,7 @@ function DmView({
         onSend={onSend}
         disabled={!connected}
         placeholder={t(connected ? 'chatUI.placeholder' : 'chatUI.join')}
+        accessory={<AiDraftButton input={input} onInput={onInput} disabled={!connected} />}
       />
     </div>
   )

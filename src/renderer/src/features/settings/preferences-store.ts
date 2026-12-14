@@ -68,6 +68,8 @@ export interface AppPreferences {
   cocoonAutostart: boolean
 
   messengerAutostart: boolean
+  messengerAiComposer: boolean
+  messengerAiManifest: string
 }
 
 type SectionEdits = Pick<SettingsPatch, 'wallet' | 'bridge'>
@@ -143,6 +145,8 @@ export const defaultPreferences: AppPreferences = {
   cocoonAutostart: DEFAULT_SETTINGS.cocoon.autostart,
 
   messengerAutostart: DEFAULT_SETTINGS.messenger.autostart,
+  messengerAiComposer: DEFAULT_SETTINGS.messenger.aiComposer,
+  messengerAiManifest: DEFAULT_SETTINGS.messenger.aiManifest,
 }
 
 // Map flat preferences to categorized main process structure
@@ -191,6 +195,8 @@ const prefToCategory: Record<keyof AppPreferences, PreferenceMapping> = {
   cocoonEnabled: { category: 'cocoon', field: 'enabled' },
   cocoonAutostart: { category: 'cocoon', field: 'autostart' },
   messengerAutostart: { category: 'messenger', field: 'autostart' },
+  messengerAiComposer: { category: 'messenger', field: 'aiComposer' },
+  messengerAiManifest: { category: 'messenger', field: 'aiManifest' },
 }
 
 // Convert main process settings to flat preferences. Derived from the single

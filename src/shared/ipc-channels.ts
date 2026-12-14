@@ -13,6 +13,7 @@ import {
   OVERLAY_CHANNELS,
   COCOON_CHANNELS,
   UPDATER_CHANNELS,
+  ONCHAIN_AI_CHANNELS,
 } from './ipc-contract/channels'
 
 // IPC Channel names
@@ -98,6 +99,10 @@ export const IPC_CHANNELS = {
   // Updater
   UPDATER_CHECK: UPDATER_CHANNELS.check,
   UPDATER_OPEN_DOWNLOAD_PAGE: UPDATER_CHANNELS.openDownloadPage,
+
+  // On-chain AI
+  ONCHAIN_AI_LOAD: ONCHAIN_AI_CHANNELS.load,
+  ONCHAIN_AI_PROGRESS: ONCHAIN_AI_CHANNELS.progress,
 
   // Wallet
   WALLET_CREATE: WALLET_CONTRACT_CHANNELS.create,

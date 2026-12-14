@@ -57,3 +57,7 @@ export const WALLET_TX_DISPLAY_CAP = 100
  * handler (the trust boundary).
  */
 export const WALLET_MAX_COMMENT_BYTES = 256
+
+// On-chain AI: stories260K (karpathy/llama2.c, MIT) stored in TON chunk contracts; the manifest address is the release.
+export const ONCHAIN_AI_DEFAULT_MANIFEST = 'EQC12sq_RLRSRcp7Xr-IpRTf4UfGiXHbtEghC0_jRGkukqus'
+export const ONCHAIN_AI_TONCENTER_V2 = 'https://toncenter.com/api/v2'
