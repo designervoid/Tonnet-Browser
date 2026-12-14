@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { usePreferences } from '@/features/settings/preferences-store'
 import { generateText, loadOnchainModel, useOnchainAi } from '@/features/messenger/onchain-ai/engine'
 import { SendIcon } from './SendIcon'
+import { trimToBoundary } from '@/features/messenger/onchain-ai/text'
 
 interface BotMessage {
   id: number
@@ -41,7 +42,8 @@ function BotView(): React.JSX.Element {
     const append = (t: string): void =>
       setMessages((m) => m.map((x) => (x.id === replyId ? { ...x, text: x.text + t } : x)))
     try {
-      await generateText(manifest, text, append)
+      const full = await generateText(manifest, text, append)
+      setMessages((m) => m.map((x) => (x.id === replyId ? { ...x, text: trimToBoundary(full) } : x)))
     } catch (e) {
       append(`\n[error: ${e instanceof Error ? e.message : String(e)}]`)
     } finally {

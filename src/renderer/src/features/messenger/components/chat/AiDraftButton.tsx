@@ -2,6 +2,7 @@ import { memo, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { usePreferences } from '@/features/settings/preferences-store'
 import { generateText } from '@/features/messenger/onchain-ai/engine'
+import { trimToBoundary } from '@/features/messenger/onchain-ai/text'
 
 /** Composer "AI" button: continues the draft with the on-chain model on this device. It never sends. */
 function AiDraftButton({
@@ -23,7 +24,8 @@ function AiDraftButton({
     const base = input.trimEnd()
     let acc = ''
     try {
-      await generateText(messengerAiManifest, base, (t) => onInput(base + (acc += t)), { steps: 40 })
+      const full = await generateText(messengerAiManifest, base, (t) => onInput(base + (acc += t)), { steps: 40 })
+      onInput(base + trimToBoundary(full))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
