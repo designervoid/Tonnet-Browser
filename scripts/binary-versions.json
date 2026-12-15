@@ -20,9 +20,9 @@
     },
     {
       "name": "tonnet-messenger",
-      "repo": "TONresistor/tonnet-messenger",
-      "version": "v0.5.0",
-      "commit": "2b115dce6c5e7d4a2af4b7bb466f83a10748317d",
+      "repo": "designervoid/tonnet-messenger",
+      "version": "v0.5.0-all-features-776e63b",
+      "commit": "776e63bfa457d9c0b0dccc131d060bbb337f053c",
       "entry_point": "./cmd/tonnet-messenger",
       "ldflags": "-s -w -X 'github.com/TONresistor/tonnet-messenger/internal/clientcli.Version=${VERSION}'"
     },
