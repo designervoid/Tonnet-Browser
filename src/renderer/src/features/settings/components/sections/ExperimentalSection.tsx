@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { SectionHeader } from '../shared/SectionHeader'
 import { SettingRow } from '../shared/SettingRow'
 import { Toggle } from '../shared/Toggle'
+import { TextInput } from '../shared/TextInput'
+import { ONCHAIN_AI_DEFAULT_MANIFEST } from '@shared/constants'
 import type { SectionProps } from '../types'
 import { Http402ExperimentalPanel, type Http402SectionHandle } from './Http402ExperimentalPanel'
 
@@ -28,6 +30,33 @@ export const ExperimentalSection = memo(function ExperimentalSection({
             checked={draft.messengerAutostart}
             onChange={(v) => setDraft('messengerAutostart', v)}
             ariaLabel={t('advanced.experimental.messenger')}
+          />
+        </SettingRow>
+        <SettingRow
+          label={t('advanced.experimental.aiComposer', { defaultValue: 'AI button in Messenger composers' })}
+          description={t('advanced.experimental.aiComposerDesc', {
+            defaultValue:
+              'Adds an AI button to DM and group composers. It drafts text with the on-chain model on this device and never sends it.',
+          })}
+        >
+          <Toggle
+            checked={draft.messengerAiComposer}
+            onChange={(v) => setDraft('messengerAiComposer', v)}
+            ariaLabel={t('advanced.experimental.aiComposer', { defaultValue: 'AI button in Messenger composers' })}
+          />
+        </SettingRow>
+        <SettingRow
+          label={t('advanced.experimental.aiManifest', { defaultValue: 'On-chain AI manifest address' })}
+          description={t('advanced.experimental.aiManifestDesc', {
+            defaultValue:
+              'TON contract that lists the model files of the Messenger Bot tab. Every byte is SHA-256 checked.',
+          })}
+        >
+          <TextInput
+            value={draft.messengerAiManifest}
+            onChange={(v) => setDraft('messengerAiManifest', v.trim())}
+            placeholder={ONCHAIN_AI_DEFAULT_MANIFEST}
+            ariaLabel={t('advanced.experimental.aiManifest', { defaultValue: 'On-chain AI manifest address' })}
           />
         </SettingRow>
         <SettingRow

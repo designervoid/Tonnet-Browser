@@ -196,6 +196,7 @@ import type {
   cocoonWalletInfoContract,
   cocoonWalletMarkSetupCompleteContract,
 } from '../shared/ipc-contract/cocoon'
+import type { onchainAiLoadContract } from '../shared/ipc-contract/onchain-ai'
 import type { updaterCheckContract, updaterOpenDownloadPageContract } from '../shared/ipc-contract/updater'
 import { IpcClientError, isIpcFailure } from '../shared/ipc-failure'
 
@@ -615,6 +616,11 @@ const electronAPI = {
     check: () => invokeChannel<typeof updaterCheckContract>(IPC_CHANNELS.UPDATER_CHECK),
     openDownloadPage: () =>
       invokeChannel<typeof updaterOpenDownloadPageContract>(IPC_CHANNELS.UPDATER_OPEN_DOWNLOAD_PAGE),
+  },
+
+  onchainAi: {
+    load: (manifestAddress: string) =>
+      invokeChannel<typeof onchainAiLoadContract>(IPC_CHANNELS.ONCHAIN_AI_LOAD, manifestAddress),
   },
 
   // Event listeners - returns unsubscribe function for proper cleanup

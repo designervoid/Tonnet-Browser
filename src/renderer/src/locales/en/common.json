@@ -67,6 +67,7 @@
     "room": "Room",
     "messages": "Messages",
     "profile": "Profile",
+    "bot": "Bot",
     "message": "Message",
     "empty": "No rooms yet. Use New Chat to join one.",
     "label": "Name or public key",

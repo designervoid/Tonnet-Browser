@@ -226,6 +226,8 @@ export const UPDATER_CHANNELS = {
   openDownloadPage: 'updater:open-download-page',
 } as const
 
+export const ONCHAIN_AI_CHANNELS = { load: 'onchain-ai:load', progress: 'onchain-ai:progress' } as const
+
 /** Lightweight renderer event surface shared with preload; contains no runtime schemas. */
 export const MAIN_RENDERER_EVENT_CHANNELS = [
   BROWSING_CHANNELS.pageLoading,
@@ -260,4 +262,5 @@ export const MAIN_RENDERER_EVENT_CHANNELS = [
   CHAT_CHANNELS.roomState,
   CHAT_CHANNELS.roomPresence,
   CHAT_CHANNELS.identityChanged,
+  ONCHAIN_AI_CHANNELS.progress,
 ] as const

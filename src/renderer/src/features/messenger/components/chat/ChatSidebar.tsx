@@ -2,7 +2,7 @@ import { type ReactNode, memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isMessengerReference } from '../../domain'
 import { messengerClient } from '../../client'
-import { Search, SquarePen, X } from 'lucide-react'
+import { Bot, Search, SquarePen, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { OwnChatIdentity } from '@shared/types'
 import type { FollowedRoom } from './useFollowedRooms'
@@ -36,11 +36,12 @@ interface ChatSidebarProps {
   onAdd: (roomKey: string, domain?: string) => void
 }
 
-export type SidebarTab = 'room' | 'messages' | 'profile'
+export type SidebarTab = 'room' | 'messages' | 'bot' | 'profile'
 
-const TABS: { id: SidebarTab; label: string; Icon: (props: { className?: string }) => React.JSX.Element }[] = [
+const TABS: { id: SidebarTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'room', label: 'newChat.room', Icon: GroupsIcon },
   { id: 'messages', label: 'newChat.messages', Icon: MessagesIcon },
+  { id: 'bot', label: 'newChat.bot', Icon: Bot },
   { id: 'profile', label: 'newChat.profile', Icon: ProfileIcon },
 ]
 
@@ -315,6 +316,25 @@ function ChatSidebar({
       {profile ??
         (tab === 'profile' ? (
           <MessengerSection visit={profileVisit} onIdentityChange={onIdentityChange} />
+        ) : tab === 'bot' ? (
+          <>
+            <div className="relative flex h-14 shrink-0 items-center justify-center px-4">
+              <h2 className="text-lg font-semibold tracking-tight text-heading">{t('newChat.bot')}</h2>
+            </div>
+            <div role="listbox" aria-label="Bots" className="min-w-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-1">
+              <div role="option" aria-selected className="flex items-center gap-3 rounded-xl bg-primary px-2.5 py-2">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-identity-foreground/20 text-identity-foreground">
+                  <Bot className="h-6 w-6" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[15px] font-semibold text-primary-foreground">TON AI (on-chain)</div>
+                  <div className="truncate text-[13px] text-primary-foreground/75">
+                    Model stored in TON contracts, runs here
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
         ) : (
           <>
             <div className="relative flex h-14 shrink-0 items-center justify-center px-4">

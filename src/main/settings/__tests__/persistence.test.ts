@@ -800,7 +800,11 @@ describe('Settings Persistence', () => {
       await vi.waitFor(() => expect(atomicFile.writeFile).toHaveBeenCalledOnce())
       const persisted = JSON.parse(atomicFile.writeFile.mock.calls[0][0])
       expect(persisted.schemaVersion).toBe(4)
-      expect(persisted.messenger).toEqual({ autostart: true })
+      expect(persisted.messenger).toEqual({
+        autostart: true,
+        aiComposer: false,
+        aiManifest: 'EQC12sq_RLRSRcp7Xr-IpRTf4UfGiXHbtEghC0_jRGkukqus',
+      })
       vi.resetModules()
       vi.mocked(readFileSync).mockReturnValue(JSON.stringify(persisted))
       atomicFile.writeFile.mockClear()

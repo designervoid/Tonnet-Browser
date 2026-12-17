@@ -35,4 +35,7 @@ export const messengerClient = {
     window.electron.on('chat:room-presence', listener),
   onIdentityChanged: (listener: Parameters<typeof window.electron.on<'chat:identity-changed'>>[1]) =>
     window.electron.on('chat:identity-changed', listener),
+  loadOnchainModel: (manifestAddress: string) => window.electron.onchainAi.load(manifestAddress),
+  onOnchainAiProgress: (listener: Parameters<typeof window.electron.on<'onchain-ai:progress'>>[1]) =>
+    window.electron.on('onchain-ai:progress', listener),
 }

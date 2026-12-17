@@ -9,6 +9,7 @@ import { ChatsIcon } from './ChatsIcon'
 import { useTranslation } from 'react-i18next'
 import { ChatComposer } from './ChatComposer'
 import { ChatTimeline, MessageBubble } from './ChatTimeline'
+import AiDraftButton from './AiDraftButton'
 import { RoomAdminPanel, type RoomMutation } from './RoomAdminPanel'
 import './chat-room-view.css'
 import { IdentityBadge, displayName } from './IdentityBadge'
@@ -491,6 +492,7 @@ function ChatRoomView({
             disabled={!connected || !canWrite}
             busy={!!pending || pendingBusy}
             placeholder={t(connected ? (canWrite ? 'placeholder' : 'adminsOnly') : 'connecting')}
+            accessory={<AiDraftButton input={input} onInput={onInput} disabled={!connected || !canWrite} />}
           />
         </div>
         {canAdmin && roomState && (

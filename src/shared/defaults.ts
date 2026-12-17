@@ -4,7 +4,7 @@
  */
 
 import type { CustomTheme, SitePolicy } from './types'
-import { UI_DIMENSIONS } from './constants'
+import { ONCHAIN_AI_DEFAULT_MANIFEST, UI_DIMENSIONS } from './constants'
 
 export type BuiltInTheme = 'resistance-dog' | 'utya-duck'
 export type ThemeType = BuiltInTheme | `custom:${string}`
@@ -84,5 +84,7 @@ export const DEFAULT_SETTINGS = {
 
   messenger: {
     autostart: false,
+    aiComposer: false,
+    aiManifest: ONCHAIN_AI_DEFAULT_MANIFEST,
   },
 } as const
