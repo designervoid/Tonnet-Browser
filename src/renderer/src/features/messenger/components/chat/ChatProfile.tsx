@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ChevronRight, LogOut, ShieldCheck, SquarePen, Users } from 'lucide-react'
+import { ChevronRight, Globe, LogOut, ShieldCheck, SquarePen, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ChatRoomState } from '@shared/ipc-contract/chat'
 import { CopyField } from '../DomainLink'
@@ -9,7 +9,7 @@ import { avatarColor, initial, roomLabel } from './util'
 import type { DmConversation } from './useDmConversations'
 
 type ProfileTarget =
-  | { contact: DmConversation }
+  | { contact: DmConversation; wallet: string | null; onOpenSite?: () => void }
   | { room: ChatRoomState; online: number | null; busy: boolean; onLeave: () => void }
 
 export function ChatProfile({ target, onBack }: { target: ProfileTarget; onBack: () => void }) {
@@ -74,6 +74,22 @@ export function ChatProfile({ target, onBack }: { target: ProfileTarget; onBack:
             <div className="h-[18px] shrink-0" />
           )}
           <CopyField kind="publicKey" value={publicKey} notify={notify} />
+          {!isRoom && target.wallet && (
+            <div className="mt-[7px] w-full min-w-0 rounded-[13px] border border-border-subtle bg-elevation-2 px-3 py-2">
+              <div className="text-xs text-muted-foreground">{t('wallet')}</div>
+              <div className="select-all break-all font-mono text-[12px] text-foreground/80">{target.wallet}</div>
+            </div>
+          )}
+          {!isRoom && target.onOpenSite && (
+            <button
+              type="button"
+              onClick={target.onOpenSite}
+              className="mt-[7px] flex min-h-[38px] items-center gap-[9px] rounded-full px-3.5 text-[13px] font-medium text-tonsite hover:bg-tonsite/10"
+            >
+              <Globe className="size-4" />
+              {t('openSite')}
+            </button>
+          )}
           {isRoom && (
             <>
               <div className="mb-1.5 mt-[7px] w-full divide-y divide-border-subtle rounded-[13px] border border-border-subtle bg-elevation-2 px-3 text-[13px] font-medium">

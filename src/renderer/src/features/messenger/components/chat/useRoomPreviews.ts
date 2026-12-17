@@ -32,6 +32,7 @@ function persist(previews: Record<string, RoomPreview>): void {
 export function useRoomPreviews(): {
   previews: Record<string, RoomPreview>
   update: (room: string, text: string, ts: number) => void
+  remove: (room: string) => void
 } {
   const [previews, setPreviews] = useState<Record<string, RoomPreview>>(load)
 
@@ -47,5 +48,15 @@ export function useRoomPreviews(): {
     })
   }, [])
 
-  return { previews, update }
+  const remove = useCallback((room: string) => {
+    setPreviews((prev) => {
+      if (!(room in prev)) return prev
+      const next = { ...prev }
+      delete next[room]
+      persist(next)
+      return next
+    })
+  }, [])
+
+  return { previews, update, remove }
 }

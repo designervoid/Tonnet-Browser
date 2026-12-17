@@ -170,6 +170,10 @@ function pendingOperation(value: RpcPendingOperation): ChatPendingOperation {
 function publicFailure(error: unknown): never {
   if (error instanceof IpcBoundaryError) throw error
   if (error instanceof MessengerRpcError) {
+    // shortcut: the message match covers tonnet-messenger v0.5.0 (no NO_ROOM_RECORD code); drop it once binary-versions.json pins a core that sends the code
+    if (error.code === 'NO_ROOM_RECORD' || /has no valid msg_room record/.test(error.message)) {
+      ipcFailure('CHAT_NO_ROOM_RECORD', error.message, false, error)
+    }
     const codes: Record<string, string> = {
       PERMISSION_DENIED: 'CHAT_PERMISSION_DENIED',
       UNKNOWN_MESSAGE: 'CHAT_UNKNOWN_MESSAGE',

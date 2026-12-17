@@ -21,6 +21,10 @@ import {
   type ChatTimelineMessage,
 } from './chat/util'
 import { messengerClient } from '../client'
+import { dnsClient } from '@/features/dns/client'
+import { useAddBrowserTab } from '@/features/browser/navigation'
+
+type DomainInfo = { domain: string; site: boolean; wallet: string | null }
 
 function ChatPage(): React.JSX.Element {
   const { t } = useTranslation('common', { keyPrefix: 'chatUI' })
@@ -35,7 +39,8 @@ function ChatPage(): React.JSX.Element {
   const [sending, setSending] = useState<{ room: string; ts: number; text: string; after: number } | null>(null)
   const totalUnread = useDmConversations(unreadTotal)
   const { rooms, remove, canonicalize, updateName } = useFollowedRooms()
-  const { previews, update: updatePreview } = useRoomPreviews()
+  const { previews, update: updatePreview, remove: removePreview } = useRoomPreviews()
+  const addTab = useAddBrowserTab()
   const {
     conversations,
     inboxRequested,
@@ -57,6 +62,7 @@ function ChatPage(): React.JSX.Element {
   const [input, setInput] = useState('')
   const [status, setStatus] = useState<ChatStatus>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [notRoom, setNotRoom] = useState<{ site: boolean } | null>(null)
   const [identity, setIdentity] = useState<OwnChatIdentity | null>(null)
   const [roomState, setRoomState] = useState<ChatRoomState | null>(null)
   const [presence, setPresence] = useState<ChatRoomPresence | null>(null)
@@ -65,6 +71,7 @@ function ChatPage(): React.JSX.Element {
   const [canonicalBusy, setCanonicalBusy] = useState(false)
 
   const [activeDm, setActiveDm] = useState<string>('')
+  const [dmDomain, setDmDomain] = useState<DomainInfo | null>(null)
   const [dmInput, setDmInput] = useState('')
 
   const roomRef = useRef(room)
@@ -133,6 +140,7 @@ function ChatPage(): React.JSX.Element {
     setPendingBusy(false)
     setCanonicalBusy(canonicalOperationsRef.current.has(room))
     setError(null)
+    setNotRoom(null)
     if (!room) {
       setStatus('idle')
       messengerClient.disconnect().catch(() => {})
@@ -164,15 +172,28 @@ function ChatPage(): React.JSX.Element {
         }
       })
       .catch((e: unknown) => {
-        if (!cancelled) {
-          setStatus('error')
-          setError(e instanceof Error ? e.message : String(e))
+        if (cancelled) return
+        setStatus('error')
+        if ((e && typeof e === 'object' && 'code' in e && e.code === 'CHAT_NO_ROOM_RECORD') || /has no valid msg_room record/.test(e instanceof Error ? e.message : String(e))) {
+          // Final: no retry, and no preview can belong to a name that is not a room.
+          removePreview(room)
+          setNotRoom({ site: false })
+          if (room.endsWith('.ton')) {
+            dnsClient
+              .resolve(room)
+              .then((record) => {
+                if (!cancelled && (record.site_adnl || record.has_storage)) setNotRoom({ site: true })
+              })
+              .catch(() => {})
+          }
+          return
         }
+        setError(e instanceof Error ? e.message : String(e))
       })
     return () => {
       cancelled = true
     }
-  }, [room, node, joinAttempt, canonicalize, updateName])
+  }, [room, node, joinAttempt, canonicalize, updateName, removePreview])
 
   useEffect(() => {
     const off = messengerClient.onTimeline((item) => {
@@ -195,8 +216,11 @@ function ChatPage(): React.JSX.Element {
 
   useEffect(() => {
     const latest = timeline[timeline.length - 1]
-    if (room && latest) updatePreview(room, formatTimelineItem(latest, timelineLabels), latest.ts)
-  }, [room, timeline, timelineLabels, updatePreview])
+    // On the first render after a room switch `timeline` still holds the previous room's items.
+    if (room && latest && connectedKeyRef.current === `${room} ${node}`) {
+      updatePreview(room, formatTimelineItem(latest, timelineLabels), latest.ts)
+    }
+  }, [room, node, timeline, timelineLabels, updatePreview])
 
   useEffect(() => {
     const off = messengerClient.onConnection((event) => {
@@ -226,11 +250,26 @@ function ChatPage(): React.JSX.Element {
       } else {
         setStatus('error')
         setPresence(null)
+        if (/has no valid msg_room record/.test(event.message ?? '')) {
+          const target = roomRef.current
+          removePreview(target)
+          setNotRoom({ site: false })
+          setError(null)
+          if (target.endsWith('.ton')) {
+            dnsClient
+              .resolve(target)
+              .then((record) => {
+                if (roomRef.current === target && (record.site_adnl || record.has_storage)) setNotRoom({ site: true })
+              })
+              .catch(() => {})
+          }
+          return
+        }
         setError(event.message)
       }
     })
     return () => off()
-  }, [node, canonicalize, updateName])
+  }, [node, canonicalize, updateName, removePreview])
 
   useEffect(() => {
     const off = messengerClient.onRoomPresence((next) => {
@@ -270,6 +309,28 @@ function ChatPage(): React.JSX.Element {
     },
     [room, node, status]
   )
+
+  // The DM header's Open site and wallet come from the peer domain's DNS records only.
+  const activeDomain = conversations[activeDm]?.domain
+  useEffect(() => {
+    setDmDomain(null)
+    if (!activeDomain) return
+    let cancelled = false
+    dnsClient.resolve(activeDomain).then(
+      (record) => {
+        if (!cancelled)
+          setDmDomain({
+            domain: activeDomain,
+            site: Boolean(record.site_adnl || record.has_storage),
+            wallet: record.wallet ?? null,
+          })
+      },
+      () => {}
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [activeDomain])
 
   const handleOpenDm = useCallback(
     (message: ChatTimelineMessage) => {
@@ -533,7 +594,14 @@ function ChatPage(): React.JSX.Element {
     setConfirmation({ kind: 'leave', id: room, name: displayedRoom?.name || pendingRoomName || roomLabel(room) })
   const target =
     profile === 'contact' && contact
-      ? { contact }
+      ? {
+          contact,
+          wallet: dmDomain?.domain === activeDomain ? (dmDomain?.wallet ?? null) : null,
+          onOpenSite:
+            dmDomain?.domain === activeDomain && dmDomain?.site
+              ? () => activeDomain && void addTab(`tonsite://${activeDomain}`)
+              : undefined,
+        }
       : profile === 'room' && displayedRoom && !contact
         ? { room: displayedRoom, online, busy, onLeave: requestLeave }
         : null
@@ -630,6 +698,8 @@ function ChatPage(): React.JSX.Element {
             setActiveDm('')
             if (room && !roomListOnly) setTab('room')
           }}
+          site={dmDomain?.domain === activeDomain && dmDomain?.site === true}
+          onOpenSite={() => activeDomain && void addTab(`tonsite://${activeDomain}`)}
         />
       ) : (
         <ChatRoomView
@@ -656,6 +726,9 @@ function ChatPage(): React.JSX.Element {
           loadingOlder={loadingOlder}
           status={status}
           error={error}
+          notRoom={notRoom}
+          onOpenSite={() => void addTab(`tonsite://${room}`)}
+          onRemove={followedRoom ? () => void handleRemove(room) : undefined}
           pending={pendingOperation}
           pendingBusy={pendingBusy || canonicalBusy}
           timeline={timeline}

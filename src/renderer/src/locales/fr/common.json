@@ -136,6 +136,8 @@
     "openRoom": "Ouvrir la fiche du salon",
     "contact": "Contact",
     "openContact": "Ouvrir la fiche du contact",
+    "openSite": "Ouvrir le site",
+    "wallet": "Portefeuille",
     "online": "{{count}} en ligne",
     "who": "Qui peut écrire",
     "adminsOnly": "Admins uniquement",

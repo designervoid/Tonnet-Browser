@@ -1,5 +1,5 @@
 import { memo, useEffect, useCallback, useRef, useState } from 'react'
-import { ArrowLeft, Check, CircleAlert, Copy } from 'lucide-react'
+import { ArrowLeft, Check, CircleAlert, Copy, Globe } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { IdentityBadge } from './IdentityBadge'
@@ -18,6 +18,9 @@ interface DmViewProps {
   onRetry: (message: DmMessage) => void
   onProfile: () => void
   onBack: () => void
+  /** The peer domain has a site (DNS site_adnl or storage). */
+  site: boolean
+  onOpenSite: () => void
 }
 
 function DmView({
@@ -29,6 +32,8 @@ function DmView({
   onRetry,
   onProfile,
   onBack,
+  site,
+  onOpenSite,
 }: DmViewProps): React.JSX.Element {
   const { t } = useTranslation('common')
   const listRef = useRef<HTMLDivElement>(null)
@@ -118,6 +123,17 @@ function DmView({
           >
             {copyState === 'copied' ? <Check className="size-[18px] text-success" /> : <Copy className="size-[18px]" />}
           </button>
+          {site && (
+            <button
+              type="button"
+              onClick={onOpenSite}
+              aria-label={t('chatUI.openSite')}
+              title={t('chatUI.openSite')}
+              className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface hover:text-foreground"
+            >
+              <Globe className="size-[18px]" />
+            </button>
+          )}
         </div>
       </div>
       {copyState && (

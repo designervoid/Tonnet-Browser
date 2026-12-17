@@ -148,6 +148,8 @@
     "openRoom": "Open room profile",
     "contact": "Contact",
     "openContact": "Open contact profile",
+    "openSite": "Open site",
+    "wallet": "Wallet",
     "online": "{{count}} online",
     "who": "Who can post",
     "adminsOnly": "Admins only",
