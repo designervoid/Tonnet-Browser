@@ -172,6 +172,16 @@ describe('standalone Messenger IPC', () => {
     await expect(resolve('alice.ton')).rejects.toMatchObject({ code: 'DNS_RESOLUTION_FAILED' })
   })
 
+  it('rejects a direct key whose unused base64url bits are not zero', async () => {
+    const peerKey = Buffer.alloc(32, 17).toString('base64url')
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    // 32 bytes = 43 chars; the last char carries 4 padding bits. Flip one: same bytes, different string.
+    const alias = peerKey.slice(0, -1) + alphabet[alphabet.indexOf(peerKey.at(-1)!) ^ 1]
+    expect(Buffer.from(alias, 'base64url').equals(Buffer.from(peerKey, 'base64url'))).toBe(true)
+    await expect(invoke('chat:dm:resolve', alias)).rejects.toMatchObject({ code: 'INVALID_RECIPIENT' })
+    expect(resolveDomain).not.toHaveBeenCalled()
+  })
+
   it('resolves both Messenger categories in one DNS lookup without joining or sending', async () => {
     const peerKey = Buffer.alloc(32, 9).toString('base64url')
     const roomKey = Buffer.alloc(32, 7).toString('base64url')
