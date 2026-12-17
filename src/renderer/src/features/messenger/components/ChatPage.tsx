@@ -24,6 +24,8 @@ import { messengerClient } from '../client'
 import { dnsClient } from '@/features/dns/client'
 import { useAddBrowserTab } from '@/features/browser/navigation'
 
+type DomainInfo = { domain: string; site: boolean; wallet: string | null }
+
 function ChatPage(): React.JSX.Element {
   const { t } = useTranslation('common', { keyPrefix: 'chatUI' })
   const [tab, setTab] = useState<SidebarTab>('room')
@@ -69,6 +71,7 @@ function ChatPage(): React.JSX.Element {
   const [canonicalBusy, setCanonicalBusy] = useState(false)
 
   const [activeDm, setActiveDm] = useState<string>('')
+  const [dmDomain, setDmDomain] = useState<DomainInfo | null>(null)
   const [dmInput, setDmInput] = useState('')
 
   const roomRef = useRef(room)
@@ -306,6 +309,28 @@ function ChatPage(): React.JSX.Element {
     },
     [room, node, status]
   )
+
+  // The DM header's Open site and wallet come from the peer domain's DNS records only.
+  const activeDomain = conversations[activeDm]?.domain
+  useEffect(() => {
+    setDmDomain(null)
+    if (!activeDomain) return
+    let cancelled = false
+    dnsClient.resolve(activeDomain).then(
+      (record) => {
+        if (!cancelled)
+          setDmDomain({
+            domain: activeDomain,
+            site: Boolean(record.site_adnl || record.has_storage),
+            wallet: record.wallet ?? null,
+          })
+      },
+      () => {}
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [activeDomain])
 
   const handleOpenDm = useCallback(
     (message: ChatTimelineMessage) => {
@@ -569,7 +594,14 @@ function ChatPage(): React.JSX.Element {
     setConfirmation({ kind: 'leave', id: room, name: displayedRoom?.name || pendingRoomName || roomLabel(room) })
   const target =
     profile === 'contact' && contact
-      ? { contact }
+      ? {
+          contact,
+          wallet: dmDomain?.domain === activeDomain ? (dmDomain?.wallet ?? null) : null,
+          onOpenSite:
+            dmDomain?.domain === activeDomain && dmDomain?.site
+              ? () => activeDomain && void addTab(`tonsite://${activeDomain}`)
+              : undefined,
+        }
       : profile === 'room' && displayedRoom && !contact
         ? { room: displayedRoom, online, busy, onLeave: requestLeave }
         : null
@@ -666,6 +698,8 @@ function ChatPage(): React.JSX.Element {
             setActiveDm('')
             if (room && !roomListOnly) setTab('room')
           }}
+          site={dmDomain?.domain === activeDomain && dmDomain?.site === true}
+          onOpenSite={() => activeDomain && void addTab(`tonsite://${activeDomain}`)}
         />
       ) : (
         <ChatRoomView

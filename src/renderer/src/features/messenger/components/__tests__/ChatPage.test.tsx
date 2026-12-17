@@ -132,6 +132,7 @@ describe('ChatPage', () => {
     vi.clearAllMocks()
     mockElectron.chat.resolve.mockReset()
     mockElectron.chat.claimDomain.mockReset()
+    mockElectron.dns.resolve.mockReset().mockRejectedValue(new Error('Bridge not connected'))
     listeners.clear()
     localStorage.clear()
     localStorage.setItem('groupchat.rooms', JSON.stringify([{ room: ROOM }]))
@@ -586,6 +587,50 @@ describe('ChatPage', () => {
       }
     })
     expect(container.textContent).toContain('4 online')
+  })
+
+  describe('DM header', () => {
+    const PEER = 'Jk-3ftcgSM4Wu-7o8lxRUOSrwhePvFpqW6dd9kdUZdk'
+    const siteAndUser = { site_adnl: '4a'.repeat(32), has_storage: false, wallet: 'EQ' + 'w'.repeat(46) }
+    const openDomainDm = async () => {
+      useDirectMessageStore.getState().open({ tier: 'domain', name: '1312.ton', domain: '1312.ton' }, PEER)
+      await act(async () => root?.render(<ChatPage />))
+      await act(async () =>
+        Array.from(container.querySelectorAll('button'))
+          .find((b) => b.textContent === 'Messages')!
+          .click()
+      )
+      await act(async () => container.querySelector<HTMLElement>('[role="option"]')!.click())
+    }
+
+    it('shows Open site in the DM header only when the domain has a site', async () => {
+      mockElectron.dns.resolve.mockResolvedValue({ ...siteAndUser, site_adnl: null })
+      await openDomainDm()
+      expect(mockElectron.dns.resolve).toHaveBeenLastCalledWith('1312.ton')
+      expect(container.querySelector('[aria-label="Back to room"]')).not.toBeNull()
+      expect(container.querySelector('[aria-label="Open site"]')).toBeNull()
+
+      mockElectron.dns.resolve.mockResolvedValue(siteAndUser)
+      await act(async () => container.querySelector<HTMLElement>('[aria-label="Back to room"]')!.click())
+      await act(async () => container.querySelector<HTMLElement>('[role="option"]')!.click())
+      await act(async () => container.querySelector<HTMLElement>('[aria-label="Open site"]')!.click())
+      expect(navigation.addTab).toHaveBeenCalledWith('tonsite://1312.ton')
+    })
+
+    it('shows the domain wallet and Open site in the contact profile', async () => {
+      mockElectron.dns.resolve.mockResolvedValue(siteAndUser)
+      await openDomainDm()
+      await act(async () => container.querySelector<HTMLElement>('[aria-label="Open contact profile"]')!.click())
+      const panel = container.querySelector('.messenger-profile') as HTMLElement
+      expect(panel.textContent).toContain('1312.ton')
+      expect(panel.textContent).toContain(siteAndUser.wallet)
+      await act(async () =>
+        Array.from(panel.querySelectorAll('button'))
+          .find((b) => b.textContent === 'Open site')!
+          .click()
+      )
+      expect(navigation.addTab).toHaveBeenCalledWith('tonsite://1312.ton')
+    })
   })
 
   it.each([
