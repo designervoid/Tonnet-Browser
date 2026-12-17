@@ -539,11 +539,33 @@ describe('standalone Messenger IPC', () => {
     await expect(invoke('chat:send', ROOM, 'hello')).rejects.toMatchObject({ code: 'CHAT_DISCONNECTED' })
   })
 
+  it('lists linked domains and keeps an older core single domain as a one-item list', async () => {
+    manager.emit('identity.changed', { ...IDENTITY, domain: 'alice.ton' })
+    expect(mocks.emit).toHaveBeenLastCalledWith(expect.anything(), {
+      identityKey: IDENTITY.key,
+      name: 'alice',
+      domain: 'alice.ton',
+      domains: ['alice.ton'],
+    })
+    const linked = { ...IDENTITY, domain: 'bob.ton', domains: ['alice.ton', 'bob.ton'] }
+    manager.request.mockResolvedValue(linked)
+    await expect(invoke('chat:identity:set-primary-domain', 'bob.ton')).resolves.toEqual({
+      identityKey: IDENTITY.key,
+      name: 'alice',
+      domain: 'bob.ton',
+      domains: ['alice.ton', 'bob.ton'],
+    })
+    expect(manager.request).toHaveBeenLastCalledWith('identity.setPrimaryDomain', { domain: 'bob.ton' })
+    await invoke('chat:identity:remove-domain', 'alice.ton')
+    expect(manager.request).toHaveBeenLastCalledWith('identity.removeDomain', { domain: 'alice.ton' })
+  })
+
   it('broadcasts identity changes and disposes every registered listener', () => {
     manager.emit('identity.changed', IDENTITY)
     expect(mocks.emit).toHaveBeenLastCalledWith(expect.objectContaining({ channel: 'chat:identity-changed' }), {
       identityKey: IDENTITY.key,
       name: 'alice',
+      domains: [],
     })
     lifecycle.dispose()
     expect(manager.eventNames()).toEqual([])

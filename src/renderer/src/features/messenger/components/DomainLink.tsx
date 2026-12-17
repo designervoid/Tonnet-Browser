@@ -10,6 +10,11 @@ import { isMessengerDomain } from '../domain'
 type Notify = (message: string) => void
 type IdentityChange = (identity: OwnChatIdentity) => void
 
+/** Every domain linked to the identity; an older core reports only its one primary domain. */
+export function linkedDomains(identity: OwnChatIdentity): string[] {
+  return identity.domains ?? (identity.domain ? [identity.domain] : [])
+}
+
 function QrIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -198,7 +203,11 @@ export function NameForm({ identity, name, setName, onPrepared, onIdentityChange
         failure = 'verifyFailed'
         const linked = await messengerClient.claimDomain(domain)
         if (!input.current) return
-        if (linked.ok && linked.identity.identityKey === identity.identityKey && linked.identity.domain === domain)
+        if (
+          linked.ok &&
+          linked.identity.identityKey === identity.identityKey &&
+          linkedDomains(linked.identity).includes(domain)
+        )
           onIdentityChange(linked.identity)
         else setError('verifyFailed')
         return
@@ -323,7 +332,8 @@ function useVerification(link: ChatDomainLink, onIdentityChange: IdentityChange)
             stop()
             return
           }
-          if (result.ok && result.identity.domain === link.domain) {
+          // A further domain is added to the list; the primary domain stays as it was.
+          if (result.ok && linkedDomains(result.identity).includes(link.domain)) {
             active = false
             clearTimeout(deadline)
             onIdentityChange(result.identity)

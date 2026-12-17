@@ -5,6 +5,8 @@ import {
   chatPrepareDomainLinkContract,
   chatOpenDomainLinkContract,
   chatClearDomainContract,
+  chatSetPrimaryDomainContract,
+  chatRemoveDomainContract,
   chatConnectionContract,
   chatConnectContract,
   chatDetectDomainsContract,
@@ -73,7 +75,8 @@ function messengerKey(value?: string): string | undefined {
 }
 
 function ownIdentity(value: RpcIdentity): OwnChatIdentity {
-  return { identityKey: value.key, name: value.name, domain: value.domain }
+  const domains = value.domains ?? (value.domain ? [value.domain] : [])
+  return { identityKey: value.key, name: value.name, domain: value.domain, domains }
 }
 
 function identityView(actor: RpcIdentity): ChatIdentityInfo {
@@ -666,6 +669,19 @@ export function registerChatHandlers(registry: ServiceRegistry): void {
       fail(error)
     }
   })
+  for (const [contract, method] of [
+    [chatSetPrimaryDomainContract, 'identity.setPrimaryDomain'],
+    [chatRemoveDomainContract, 'identity.removeDomain'],
+  ] as const) {
+    secureContractHandle(contract, async (domain) => {
+      try {
+        identity = ownIdentity(await request(method, rpcIdentitySchema, { domain }))
+        return identity
+      } catch (error) {
+        fail(error)
+      }
+    })
+  }
   secureContractHandle(chatDetectDomainsContract, async () => ({ domains: [] }))
   secureContractHandle(chatResetIdentityContract, async () => {
     try {

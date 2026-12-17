@@ -144,6 +144,8 @@ import type {
   chatPrepareDomainLinkContract,
   chatOpenDomainLinkContract,
   chatClearDomainContract,
+  chatSetPrimaryDomainContract,
+  chatRemoveDomainContract,
   chatConnectContract,
   chatDetectDomainsContract,
   chatDisconnectContract,
@@ -553,6 +555,10 @@ const electronAPI = {
     openDomainLink: (txUrl: string) =>
       invokeChannel<typeof chatOpenDomainLinkContract>(IPC_CHANNELS.CHAT_OPEN_DOMAIN_LINK, txUrl),
     clearDomain: () => invokeChannel<typeof chatClearDomainContract>(IPC_CHANNELS.CHAT_CLEAR_DOMAIN),
+    setPrimaryDomain: (domain: string) =>
+      invokeChannel<typeof chatSetPrimaryDomainContract>(IPC_CHANNELS.CHAT_SET_PRIMARY_DOMAIN, domain),
+    removeDomain: (domain: string) =>
+      invokeChannel<typeof chatRemoveDomainContract>(IPC_CHANNELS.CHAT_REMOVE_DOMAIN, domain),
     detectDomains: () => invokeChannel<typeof chatDetectDomainsContract>(IPC_CHANNELS.CHAT_DETECT_DOMAINS),
     resetIdentity: () => invokeChannel<typeof chatResetIdentityContract>(IPC_CHANNELS.CHAT_RESET_IDENTITY),
   },

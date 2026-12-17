@@ -15,6 +15,7 @@ export const OwnChatIdentitySchema = z.object({
   identityKey: IdentityKeySchema,
   name: z.string().max(64),
   domain: z.string().optional(),
+  domains: z.array(z.string()).optional(),
 })
 
 const mainBase = {
@@ -326,6 +327,16 @@ export const chatClaimDomainContract = defineRequest({
   output: z.object({ ok: z.boolean(), reason: z.string().optional(), identity: OwnChatIdentitySchema }),
   errors: ['INVALID_DOMAIN', 'DOMAIN_CLAIM_FAILED', ...ChatPublicErrorCodes],
 })
+const domainRequest = <const TChannel extends string>(channel: TChannel) =>
+  defineRequest({
+    ...mainBase,
+    channel,
+    input: z.tuple([z.string().min(1).max(253)]),
+    output: OwnChatIdentitySchema,
+    errors: ['IDENTITY_FAILED', ...ChatPublicErrorCodes],
+  })
+export const chatSetPrimaryDomainContract = domainRequest(CHAT_CHANNELS.setPrimaryDomain)
+export const chatRemoveDomainContract = domainRequest(CHAT_CHANNELS.removeDomain)
 export const DomainTransactionUrlSchema = z
   .string()
   .max(4096)
@@ -440,6 +451,8 @@ export const CHAT_REQUEST_CONTRACTS = [
   chatPrepareDomainLinkContract,
   chatOpenDomainLinkContract,
   chatClearDomainContract,
+  chatSetPrimaryDomainContract,
+  chatRemoveDomainContract,
   chatDetectDomainsContract,
   chatResetIdentityContract,
 ] as const

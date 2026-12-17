@@ -20,6 +20,8 @@ export const messengerClient = {
   prepareDomainLink: (domain: string) => window.electron.chat.prepareDomainLink(domain),
   openDomainLink: (txUrl: string) => window.electron.chat.openDomainLink(txUrl),
   clearDomain: () => window.electron.chat.clearDomain(),
+  setPrimaryDomain: (domain: string) => window.electron.chat.setPrimaryDomain(domain),
+  removeDomain: (domain: string) => window.electron.chat.removeDomain(domain),
   resetIdentity: () => window.electron.chat.resetIdentity(),
   onTimeline: (listener: Parameters<typeof window.electron.on<'chat:timeline'>>[1]) =>
     window.electron.on('chat:timeline', listener),

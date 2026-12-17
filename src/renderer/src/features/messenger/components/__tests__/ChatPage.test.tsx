@@ -94,6 +94,8 @@ const mockElectron = {
     prepareDomainLink: vi.fn(),
     openDomainLink: vi.fn().mockResolvedValue({ opened: true }),
     clearDomain: vi.fn(),
+    setPrimaryDomain: vi.fn(),
+    removeDomain: vi.fn(),
     detectDomains: vi.fn(),
     resetIdentity: vi.fn(),
   },
@@ -133,6 +135,7 @@ describe('ChatPage', () => {
     mockElectron.chat.resolve.mockReset()
     mockElectron.chat.claimDomain.mockReset()
     mockElectron.dns.resolve.mockReset().mockRejectedValue(new Error('Bridge not connected'))
+    mockElectron.chat.identity.mockResolvedValue({ identityKey: 'a'.repeat(43), name: '' })
     listeners.clear()
     localStorage.clear()
     localStorage.setItem('groupchat.rooms', JSON.stringify([{ room: ROOM }]))
@@ -298,7 +301,7 @@ describe('ChatPage', () => {
       expect(mockElectron.chat.claimDomain).not.toHaveBeenCalled()
       await submitName()
       expect(mockElectron.chat.prepareDomainLink).not.toHaveBeenCalled()
-      await act(async () => button('Linked name').click())
+      await act(async () => button(`Unlink ${domain}`).click())
       expect(container.querySelector('[role="alertdialog"]')?.textContent).toContain(domain)
       await act(async () => button('Cancel').click())
       expect(mockElectron.chat.clearDomain).not.toHaveBeenCalled()
@@ -377,7 +380,7 @@ describe('ChatPage', () => {
         expect(container.querySelector('img[alt="Scan to update the domain DNS record"]')).not.toBeNull()
         await act(async () => vi.advanceTimersByTimeAsync(5000))
         expect(mockElectron.chat.claimDomain).toHaveBeenLastCalledWith(domain)
-        expect(button('Linked name')).toBeDefined()
+        expect(button('Link another TON name')).toBeDefined()
         expect(container.textContent).toContain(domain)
         expect(container.querySelector('img[alt="Scan to update the domain DNS record"]')).toBeNull()
         await act(async () => vi.advanceTimersByTimeAsync(15_000))
@@ -789,6 +792,83 @@ describe('ChatPage', () => {
     expect(useDirectMessageStore.getState().conversations[ROOM].domain).toBeUndefined()
     expect(useDirectMessageStore.getState().conversations[other].domain).toBe('alice.ton')
     expect(mockElectron.chat.dmSend).not.toHaveBeenCalled()
+  })
+
+  describe('linked TON names', () => {
+    const own = 'a'.repeat(43)
+    const button = (label: string) =>
+      Array.from(container.querySelectorAll('button')).find((element) => element.textContent === label)
+    const items = () =>
+      Array.from(container.querySelectorAll('[aria-label="Linked TON names"] li')).map((item) => item.textContent)
+    const openProfile = async () => {
+      await act(async () => root?.render(<ChatPage />))
+      await act(async () => button('Profile')!.click())
+    }
+    const unlink = async (domain: string) => {
+      await act(async () => (container.querySelector(`[aria-label="Unlink ${domain}"]`) as HTMLButtonElement).click())
+      await act(async () => button('Unlink name')!.click())
+    }
+
+    it('lists every linked name with the primary marked and changes them', async () => {
+      const identity = { identityKey: own, name: '', domain: 'alice.ton', domains: ['alice.ton', 'bob.ton'] }
+      mockElectron.chat.identity.mockResolvedValue(identity)
+      mockElectron.chat.setPrimaryDomain.mockResolvedValueOnce({ ...identity, domain: 'bob.ton' })
+      mockElectron.chat.removeDomain.mockResolvedValueOnce({ ...identity, domain: 'bob.ton', domains: ['bob.ton'] })
+      await openProfile()
+      expect(items()).toEqual(['alice.tonShown in messagesUnlink', 'bob.tonLinked nameShow in messagesUnlink'])
+      expect(container.querySelector('[aria-label="Link another TON name"]')).not.toBeNull()
+      await act(async () => button('Show in messages')!.click())
+      expect(mockElectron.chat.setPrimaryDomain).toHaveBeenCalledWith('bob.ton')
+      expect(items()).toEqual(['alice.tonLinked nameShow in messagesUnlink', 'bob.tonShown in messagesUnlink'])
+      await unlink('alice.ton')
+      expect(mockElectron.chat.removeDomain).toHaveBeenCalledWith('alice.ton')
+      expect(mockElectron.chat.clearDomain).not.toHaveBeenCalled()
+      expect(items()).toEqual(['bob.tonShown in messagesUnlink'])
+    })
+
+    it('closes the link flow when a further name arrives through an identity update first', async () => {
+      const identity = { identityKey: own, name: '', domain: 'alice.ton', domains: ['alice.ton'] }
+      mockElectron.chat.identity.mockResolvedValue(identity)
+      mockElectron.chat.resolve.mockResolvedValueOnce({ domain: 'bob.ton' })
+      mockElectron.chat.prepareDomainLink.mockResolvedValueOnce({
+        domain: 'bob.ton',
+        category: 'msg_id',
+        key: own,
+        owner: 'owner',
+        txUrl: `ton://transfer/${'E'.repeat(48)}?bin=abc&amount=20000000`,
+      })
+      mockElectron.chat.claimDomain.mockReturnValue(new Promise(() => {}))
+      await openProfile()
+      await act(async () =>
+        (container.querySelector('[aria-label="Link another TON name"]') as HTMLButtonElement).click()
+      )
+      await changeInput(container.querySelector('[aria-label="TON name"]')!, 'bob.ton')
+      vi.useFakeTimers()
+      await act(async () =>
+        container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      )
+      await act(async () => vi.advanceTimersByTimeAsync(5000))
+      expect(mockElectron.chat.claimDomain).toHaveBeenCalledWith('bob.ton')
+      expect(container.textContent).toContain('Waiting for confirmation')
+      await act(async () => {
+        for (const listener of listeners.get('chat:identity-changed') ?? [])
+          listener({ ...identity, domains: ['alice.ton', 'bob.ton'] })
+      })
+      expect(container.textContent).not.toContain('Waiting for confirmation')
+      expect(container.querySelector('[aria-label="Unlink bob.ton"]')).not.toBeNull()
+    })
+
+    it('shows the single name of an older core and clears it with the old call', async () => {
+      mockElectron.chat.identity.mockResolvedValue({ identityKey: own, name: '', domain: 'alice.ton' })
+      mockElectron.chat.clearDomain.mockResolvedValueOnce({ identityKey: own, name: '' })
+      await openProfile()
+      expect(items()).toEqual(['alice.tonShown in messagesUnlink'])
+      await unlink('alice.ton')
+      expect(mockElectron.chat.clearDomain).toHaveBeenCalledTimes(1)
+      expect(mockElectron.chat.removeDomain).not.toHaveBeenCalled()
+      expect(container.querySelector('[aria-label="Linked TON names"]')).toBeNull()
+      expect(container.querySelector('[aria-label="Link a TON name"]')).not.toBeNull()
+    })
   })
 
   it('preserves received DMs when the Messenger view is unmounted', async () => {
