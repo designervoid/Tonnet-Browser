@@ -114,6 +114,8 @@ describe('on-chain AI in Messenger', () => {
         onInput={onInput}
         onSend={onSend}
         onProfile={() => {}}
+        site={false}
+        onOpenSite={() => {}}
         onBack={() => {}}
       />
     )
